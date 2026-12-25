@@ -81,6 +81,16 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 .minis img{height:118px;max-width:23%;object-fit:contain;object-position:bottom}
 #toast{left:12px;right:12px;top:calc(env(safe-area-inset-top) + 56px);background:#000d;border-radius:10px;padding:10px;text-align:center;font-size:13px;pointer-events:none;display:none}
 #toast.on{display:block}
+#panel{z-index:5}
+#toast{z-index:6}
+#ep{pointer-events:auto}
+#list h3{font-size:14px;color:#ffd58a;margin-top:6px}
+.slot{display:flex;align-items:center;gap:8px;background:#ffffff12;border-radius:12px;padding:8px 10px}
+.slot span{flex:1;font-size:13px;line-height:1.4;white-space:pre-line}
+.slot .btn,.chs .btn{padding:9px 12px;font-size:13px}
+.chs{display:flex;flex-wrap:wrap;gap:8px}
+#list table{border-collapse:collapse;font-size:13px}
+#list td{border-bottom:1px solid #ffffff22;padding:4px 8px 4px 0;vertical-align:top}
 /* 짧은 화면: 선택지가 얼굴을 가리지 않게 인물과 선택지를 줄인다 */
 @media (max-height:700px){
 #sprite{height:52%}
@@ -108,7 +118,7 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <div id="panel"></div>
 <video id="intro" src="art/video/opening_sunset_5s.mp4" muted playsinline preload="auto"></video>
 <div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」 · 2화 「세 사람」</p>
-<input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button><button id="bCast">인물 소개</button></div>
+<input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button><button id="bCont">이어하기 · 화 고르기</button><button id="bCast">인물 소개</button></div>
 <div id="cast"><img id="castBg" alt=""><img id="castWho" alt=""><button id="castSkip">건너뛰기</button>
 <div id="castCard"><h2 id="castName"></h2><p id="castText"></p><div class="row"><span id="castDots"></span><button class="btn" id="castNext"></button></div></div></div>
 </div>
@@ -242,7 +252,7 @@ function finish(){
 }
 function schedule(){
   clearTimeout(autoTimer);
-  if(auto && !typing && STORY[S.i].k!=='choice' && !$('panel').classList.contains('on'))
+  if(auto && !typing && !onTitle() && STORY[S.i].k!=='choice' && !$('panel').classList.contains('on'))
     autoTimer=setTimeout(advance, 1400 + $('text').textContent.length*55);
 }
 function show(){
@@ -307,14 +317,14 @@ function showChoice(cur){
     order={i:S.i,a};
   }
   order.a.forEach(k=>{
-    const b=document.createElement('button'); b.textContent=unquote(named(cur.options[k]));
+    const b=document.createElement('button'); b.textContent=unquote(named(cur.options[k]))+(dev&&cur.pts?'  (+'+cur.pts[k]+')':'');
     b.onclick=()=>{ S.picks[S.i]=k; write(KEY,S); lockUntil=Date.now()+350; show(); };
     $('choices').appendChild(b);
   });
 }
 function go(i){
-  S.i=i; while(STORY[S.i].k==='scene' || !vis(S.i)) S.i++;
-  write(KEY,S); show();
+  const from=S.i; S.i=i; while(STORY[S.i].k==='scene' || !vis(S.i)) S.i++;
+  markChapter(from); write(KEY,S); show();
 }
 function advance(){
   const cur=STORY[S.i];
@@ -329,6 +339,67 @@ function button(label, fn, off){
   const b=document.createElement('button'); b.className='btn'; b.textContent=label; b.disabled=!!off; b.onclick=fn; return b;
 }
 const FACES = {'지수':'jisu','한지수':'jisu','하린':'harin','윤아':'yuna','소라':'sora'};
+// ---------- 저장 칸 3개 · 화 고르기 ----------
+const SLOTS = [1,2,3].map(n=>'afterwork-v3-slot'+n), CHAPTERS = 'afterwork-v3-chapters';
+const epOf = i => STORY[i].ep || 1;
+const START = {}; STORY.forEach((s,k)=>{ const e=s.ep||1; if(START[e]===undefined) START[e]=k; });
+function chapters(){ try{ return JSON.parse(localStorage.getItem(CHAPTERS)) || {}; }catch(e){ return {}; } }
+// 새 화에 들어설 때, 그 앞에서 고른 답까지만 담아 시작점을 남긴다
+function markChapter(from){
+  const e=epOf(S.i), ch=chapters();
+  if(ch[e] && from!=null && epOf(from)===e) return;
+  const picks=Object.fromEntries(Object.entries(S.picks).filter(([k])=>+k<START[e]));
+  ch[e]={name:S.name, i:START[e], picks}; write(CHAPTERS, ch);
+}
+const onTitle = () => $('title').classList.contains('on');
+function loadState(v){
+  S=JSON.parse(JSON.stringify(v)); order=null; lockUntil=Date.now()+350;
+  intro(false); $('title').classList.remove('on'); closePanel(); audio(); go(S.i);
+}
+function el(tag, text, cls){ const e=document.createElement(tag); if(text!=null) e.textContent=text; if(cls) e.className=cls; return e; }
+function saveView(list){
+  list.appendChild(el('p', '진행 상황은 자동으로 저장돼요. 따로 남겨 두고 싶으면 아래 칸을 쓰세요.'));
+  list.appendChild(el('h3','저장 칸'));
+  SLOTS.forEach((key,n)=>{
+    const v=read(key), row=el('div',null,'slot');
+    row.appendChild(el('span', '저장 '+(n+1)+'\n'+(v ? epOf(v.i)+'화 · '+v.name+(v.at?' · '+v.at:'') : '비어 있음')));
+    if(!onTitle()) row.appendChild(button('저장', ()=>{
+      const d=new Date(), at=(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+      if(write(key,{...S,at})) openPanel('save'); else toast('이 브라우저에서는 저장할 수 없어요.');
+    }));
+    row.appendChild(button('불러오기', ()=>loadState(v), !v));
+    list.appendChild(row);
+  });
+  list.appendChild(el('h3','화 고르기'));
+  const ch=chapters(), box=el('div',null,'chs'), eps=Object.keys(ch).sort((a,b)=>a-b);
+  eps.forEach(e=>box.appendChild(button(e+'화 처음부터', ()=>loadState(ch[e]))));
+  list.appendChild(box);
+  if(!eps.length) list.appendChild(el('p','아직 본 화가 없어요.'));
+}
+
+// ---------- 개발자 모드: 왼쪽 위 화 표시를 5번 빠르게 누른다 ----------
+let dev=false, devTaps=[];
+$('ep').onclick=()=>{
+  const t=Date.now(); devTaps=devTaps.filter(x=>t-x<2500); devTaps.push(t);
+  if(devTaps.length>=5){ devTaps=[]; dev=true; openPanel('dev'); }
+};
+function devView(list){
+  list.appendChild(el('h3','호감도 (설렘)'));
+  const t=el('table');
+  for(const who of ['지수','하린','윤아']){
+    const n=score(who), tr=el('tr');
+    tr.append(el('td',who), el('td','설렘 '+n), el('td','이별 확률 '+Math.max(0,97-n)+'%'));
+    t.appendChild(tr);
+  }
+  list.appendChild(t);
+  list.appendChild(el('h3','선택지와 점수 (● 고른 답)'));
+  STORY.forEach((s,k)=>{
+    if(s.k!=='choice' || !vis(k)) return;
+    const body=el('div', s.options.map((o,j)=>(S.picks[k]===j?'● ':'○ ')+unquote(named(o))+(s.pts?'  (+'+s.pts[j]+')':'')).join('\n'));
+    body.style.whiteSpace='pre-line';
+    const row=el('div'); row.append(el('small', epOf(k)+'화 · '+(s.who||'점수 없음')), body); list.appendChild(row);
+  });
+}
 function closePanel(){ $('panel').classList.remove('on'); schedule(); }
 function openPanel(kind){
   clearTimeout(autoTimer);
@@ -349,14 +420,12 @@ function openPanel(kind){
     p.appendChild(button('닫기', closePanel));
     list.scrollTop=list.scrollHeight;
   } else if(kind==='save'){
-    const slot=read(SLOT), note=document.createElement('p');
-    note.textContent='진행 상황은 자동으로 저장돼요. 지금 위치를 따로 남겨 둘 수도 있어요.';
-    list.appendChild(note);
-    p.append(
-      button('지금 위치 저장', e=>{ note.textContent = write(SLOT,S) ? '저장했어요.' : '이 브라우저에서는 저장할 수 없어요.'; load.disabled=!read(SLOT); }),
-      );
-    const load=button('저장한 곳 불러오기', ()=>{ S=read(SLOT); order=null; closePanel(); go(S.i); }, !slot);
-    p.append(load, button('처음부터 다시 하기', restart), button('닫기', closePanel));
+    saveView(list);
+    if(!onTitle()) p.appendChild(button('처음부터 다시 하기', restart));
+    p.appendChild(button('닫기', closePanel));
+  } else if(kind==='dev'){
+    devView(list);
+    p.appendChild(button('닫기', closePanel));
   } else {
     const t=document.createElement('p'); t.textContent='2화를 끝까지 보셨어요. 3화는 준비 중이에요.'; list.appendChild(t);
     const row=document.createElement('div'); row.className='minis';
@@ -401,6 +470,9 @@ function castShow(){
 function cast(done){ castAt=0; castDone=done; $('cast').classList.add('on'); castShow(); }
 function castEnd(){ $('cast').classList.remove('on'); lockUntil=Date.now()+350; if(castDone) castDone(); }
 $('cast').onclick=e=>{ audio(); if(e.target.id==='castSkip' || castAt>=CAST.length-1) castEnd(); else { castAt++; castShow(); } };
+$('bCont').onclick=()=>{ audio(); openPanel('save'); };
+// 예전에 한 칸짜리로 저장한 것은 1번 칸으로 옮긴다
+if(read(SLOT) && !read(SLOTS[0])) write(SLOTS[0], read(SLOT));
 $('bCast').onclick=()=>{ audio(); cast(null); };
 function start(){
   S={name:$('name').value.trim().replaceAll('*','')||'민준', i:0, picks:{}};

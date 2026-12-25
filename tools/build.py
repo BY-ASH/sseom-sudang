@@ -63,7 +63,7 @@ for raw in md[md.index('## 장면'):].splitlines():
         story.append({'k': 'choice', 'options': []})
     elif line.startswith('- '):
         story[-1]['options'].append(line[2:])
-    elif m := re.match(r'^\*\*(나\(속마음\)|나|박 팀장|직원들|\?\?\?)\*\*\s*(.+)$', line):
+    elif m := re.match(r'^\*\*(나\(속마음\)|나|박 팀장|선배|직원들|\?\?\?)\*\*\s*(.+)$', line):
         story.append({'k': 'say', 'who': m[1], 'text': m[2]})
     elif line.startswith('(') and line.endswith(')'):
         story.append({'k': 'narr', 'text': line[1:-1]})
@@ -224,6 +224,10 @@ def heroine_art(key):
 for s in story:
     if s.get('sp'):
         s['sp'] = heroine_art(s['sp'])
+
+# 조연: 옆자리 선배 (다른 조연 그림 npc-*.png 는 3화 이후에 쓴다)
+for text in ('펜을 떨어뜨린다', '차 할부'):
+    find(text)['sp'] = 'npc-senior'
 
 # ---------- 그림 ----------
 def uri(im, quality):
