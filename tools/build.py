@@ -248,6 +248,14 @@ night = load('bg-store', 1200).convert('RGB')
 night = Image.merge('RGB', [c.point(lambda v, k=k: int(v * k)) for c, k in zip(night.split(), (.28, .33, .52))])
 art['bg-store-night'] = uri(night, 76)
 
+# ---------- 인물 소개 화면 ----------
+art['cast-trio'] = uri(Image.open(img_dir / 'cg-trio-tall.png').convert('RGB'), 86)
+for name, back in (('jisu', 'bg-office-day-tall'), ('harin', 'bg-riverside-tall'), ('yuna', 'bg-cafe-day-tall')):
+    art['cast-bg-' + name] = uri(Image.open(img_dir / f'{back}.png').convert('RGB'), 82)
+    im = load(f'{name}-full-work', 1100)
+    im.putalpha(im.getchannel('A').filter(ImageFilter.MinFilter(3)))  # 흰 테두리 깎기
+    art['cast-' + name] = uri(im, 86)
+
 html = (root / 'tools/template.html').read_text(encoding='utf-8')
 for mark, value in (('/*STORY*/', story), ('/*ART*/', art)):
     assert mark in html

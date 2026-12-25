@@ -62,6 +62,20 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #title img{height:44%;object-fit:contain;min-height:0}
 #title h1{font-size:32px}
 #title input{color:#1b1b1f;background:#fff;border:0;border-radius:12px;padding:14px;font-size:17px;text-align:center;-webkit-user-select:text;user-select:text}
+#cast{inset:0;display:none;background:#14141d;cursor:pointer}
+#cast.on{display:block}
+#cast>*{position:absolute}
+#castBg{inset:0;width:100%;height:100%;object-fit:cover}
+#castWho{left:0;right:0;margin:0 auto;bottom:calc(env(safe-area-inset-bottom) + 176px);height:calc(100% - 232px - env(safe-area-inset-bottom));max-width:100%;object-fit:contain;object-position:bottom}
+#castWho.group{width:auto;border-radius:18px;bottom:calc(env(safe-area-inset-bottom) + 172px);height:calc(100% - 248px - env(safe-area-inset-bottom));object-position:center}
+#castCard{left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);background:#12121cee;border:2px solid #ffffff44;border-radius:16px;padding:14px 16px 12px;word-break:keep-all;line-height:1.5}
+#castCard h2{font-size:21px}
+#castCard small{margin-left:8px;font-size:13px;font-weight:700;color:#ffd58a}
+#castCard p{font-size:14px;color:#d6d3cc;margin:4px 0 10px;min-height:42px}
+#castCard .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#castCard .btn{padding:10px 22px}
+#castDots{font-size:11px;letter-spacing:5px;color:#ffffff88}
+#castSkip{right:10px;top:calc(env(safe-area-inset-top) + 10px);background:#0009;border:1px solid #ffffff40;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700}
 /* 짧은 화면: 선택지가 얼굴을 가리지 않게 인물과 선택지를 줄인다 */
 @media (max-height:700px){
 #sprite{height:52%}
@@ -88,7 +102,9 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <div id="panel"></div>
 <video id="intro" src="art/video/opening_sunset_5s.mp4" muted playsinline preload="auto"></video>
 <div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」 · 2화 「세 사람」</p>
-<input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button></div>
+<input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button><button id="bCast">인물 소개</button></div>
+<div id="cast"><img id="castBg" alt=""><img id="castWho" alt=""><button id="castSkip">건너뛰기</button>
+<div id="castCard"><h2 id="castName"></h2><p id="castText"></p><div class="row"><span id="castDots"></span><button class="btn" id="castNext"></button></div></div></div>
 </div>
 <script>
 const STORY = /*STORY*/;
@@ -352,9 +368,32 @@ function intro(on){
   v.muted=true; v.currentTime=0;
   v.play().then(()=>{ if($('title').classList.contains('on')){ v.style.display='block'; $('title').classList.add('video'); } }).catch(()=>{});
 }
+// ---------- 인물 소개 ---------- (겉으로 보이는 모습만 적는다. 속사정은 이야기에서 밝혀진다)
+const CAST = [
+  {art:'trio', name:'세 사람', role:'백일 체험단', text:'100일 동안의 가짜 연애. 이 세 사람과 함께해요.'},
+  {art:'jisu', name:'한지수', role:'옆 팀 대리', text:'깐깐하고 말수가 적어요. 근거 없는 말은 잘 믿지 않아요.'},
+  {art:'harin', name:'오하린', role:'입사 동기', text:'밝고 장난이 많아요. 뭐든 내기로 만들어요.'},
+  {art:'yuna', name:'서윤아', role:'1층 카페 사장', text:'차분하고 다정해요. 단골의 취향을 잘 기억해요.'},
+];
+let castAt = 0, castDone = null;
+function castShow(){
+  const c=CAST[castAt], group=c.art==='trio', who=$('castWho');
+  $('castBg').hidden=group; if(!group) $('castBg').src=ART['cast-bg-'+c.art];
+  who.src=ART['cast-'+c.art]; who.className=group?'group':''; who.alt=c.name;
+  $('castName').textContent=c.name;
+  const r=document.createElement('small'); r.textContent=c.role; $('castName').appendChild(r);
+  $('castText').textContent=c.text;
+  $('castDots').textContent=CAST.map((_,k)=>k===castAt?'●':'○').join('');
+  $('castNext').textContent=castAt<CAST.length-1?'다음':castDone?'이야기 시작':'닫기';
+}
+function cast(done){ castAt=0; castDone=done; $('cast').classList.add('on'); castShow(); }
+function castEnd(){ $('cast').classList.remove('on'); lockUntil=Date.now()+350; if(castDone) castDone(); }
+$('cast').onclick=e=>{ audio(); if(e.target.id==='castSkip' || castAt>=CAST.length-1) castEnd(); else { castAt++; castShow(); } };
+$('bCast').onclick=()=>{ audio(); cast(null); };
 function start(){
   S={name:$('name').value.trim().replaceAll('*','')||'민준', i:0, picks:{}};
-  intro(false); $('title').classList.remove('on'); go(0); audio();
+  intro(false); $('title').classList.remove('on'); audio();
+  cast(()=>go(0));
 }
 $('start').onclick=start;
 $('title').addEventListener('click', audio);
@@ -366,7 +405,7 @@ $('bLog').onclick=()=>openPanel('log');
 $('bSave').onclick=()=>openPanel('save');
 addEventListener('keydown',e=>{
   if((e.key===' '||e.key==='Enter') && e.target.tagName!=='BUTTON' && e.target.tagName!=='INPUT'
-     && !$('title').classList.contains('on') && !$('panel').classList.contains('on')){ e.preventDefault(); advance(); }
+     && !$('title').classList.contains('on') && !$('cast').classList.contains('on') && !$('panel').classList.contains('on')){ e.preventDefault(); advance(); }
 });
 Object.values(ART).forEach(u=>{ new Image().src=u; });
 if(S.name) go(S.i); else title();
