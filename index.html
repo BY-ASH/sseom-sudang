@@ -13,9 +13,9 @@ button{cursor:pointer;border:0;background:none}
 #app{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:hidden;background:#000}
 #app>*{position:absolute}
 #bg{inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
-#sprite{bottom:0;left:50%;height:58%;transform:translateX(-50%);transition:opacity .25s;opacity:0;visibility:hidden;pointer-events:none}
+#sprite{bottom:calc(env(safe-area-inset-bottom) + 110px);left:50%;height:55%;transform:translateX(-50%);transition:opacity .25s;opacity:0;visibility:hidden;pointer-events:none}
 #sprite.on{opacity:1;visibility:visible}
-#emo{left:64%;top:39%;width:13%;pointer-events:none;display:none;filter:drop-shadow(0 2px 6px #0007)}
+#emo{left:64%;top:calc(45% - 122px - env(safe-area-inset-bottom));width:13%;pointer-events:none;display:none;filter:drop-shadow(0 2px 6px #0007)}
 #emo.pop{display:block;animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{from{opacity:0;transform:scale(.3) translateY(14px)}}
 #rain{inset:0;width:100%;height:100%;pointer-events:none;display:none}
@@ -31,7 +31,7 @@ button{cursor:pointer;border:0;background:none}
 #menu{display:flex;gap:6px;pointer-events:auto}
 #menu button{background:#0009;border:1px solid #ffffff40;border-radius:8px;padding:8px 9px;font-size:11px;font-weight:700}
 #menu button.on{background:#f5f3ee;color:#1b1b1f}
-#box{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);min-height:140px;background:linear-gradient(#171722e6,#0d0d15f2);border:2px solid #ffffff55;border-radius:16px;padding:24px 16px 26px;font-size:17px;line-height:1.65;word-break:keep-all;pointer-events:none;white-space:pre-line}
+#box{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);min-height:108px;background:linear-gradient(#171722e6,#0d0d15f2);border:2px solid #ffffff55;border-radius:16px;padding:18px 14px 16px;font-size:16px;line-height:1.55;word-break:keep-all;pointer-events:none;white-space:pre-line}
 #who{position:absolute;left:14px;top:-15px;background:#c4475a;border-radius:8px;padding:2px 14px;font-size:14px;font-weight:700}
 #who:empty{display:none}
 #next{position:absolute;right:14px;bottom:6px;font-size:13px;opacity:.8;animation:nudge 1s infinite alternate}
@@ -46,8 +46,8 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #bar{left:12%;right:12%;top:38%;background:#000c;border-radius:12px;padding:14px;text-align:center;display:none;pointer-events:none;font-size:14px}
 #bar i{display:block;height:10px;margin-top:8px;border-radius:5px;background:#ffffff33;overflow:hidden}
 #bar b{display:block;height:100%;width:0;background:#c4475a;transition:width 2.2s cubic-bezier(.1,.8,.2,1)}
-#choices{left:16px;right:16px;top:24%;display:flex;flex-direction:column;gap:12px}
-#choices button{background:#f5f3eef5;color:#1b1b1f;border:2px solid #c4475a;border-radius:14px;padding:15px 12px;font-size:16px;line-height:1.5;word-break:keep-all}
+#choices{left:16px;right:16px;top:24%;display:flex;flex-direction:column;gap:8px}
+#choices button{background:#f5f3eef5;color:#1b1b1f;border:2px solid #c4475a;border-radius:14px;padding:11px 12px;font-size:15px;line-height:1.45;word-break:keep-all}
 #panel{inset:0;background:#0b0b12f2;display:none;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
 #panel.on{display:flex}
 #list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:15px;word-break:keep-all;-webkit-user-select:text;user-select:text}
@@ -62,6 +62,13 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #title img{height:44%;object-fit:contain;min-height:0}
 #title h1{font-size:32px}
 #title input{color:#1b1b1f;background:#fff;border:0;border-radius:12px;padding:14px;font-size:17px;text-align:center;-webkit-user-select:text;user-select:text}
+/* 짧은 화면: 선택지가 얼굴을 가리지 않게 인물과 선택지를 줄인다 */
+@media (max-height:700px){
+#sprite{height:52%}
+#emo{top:calc(48% - 122px - env(safe-area-inset-bottom))}
+#choices{gap:6px}
+#choices button{padding:6px 10px;font-size:14px;line-height:1.35}
+}
 </style>
 </head>
 <body>
