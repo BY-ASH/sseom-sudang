@@ -1,5 +1,5 @@
 """docs/story/ep01.md ~ ep04.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
-import base64, io, json, re, pathlib
+import base64, io, json, re, pathlib, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -325,6 +325,11 @@ story += parse_ep(4, '4화 「첫 데이트」',
                   ['bg-office', *DATES, 'bg-office-night', *DATES,
                    'bg-office-day-tall', 'bg-night-street', 'bg-rainy-street-tall', 'bg-store-night', 'bg-store-night'], FACES4)
 
+# ---------- 5~11화 ----------
+sys.path.insert(0, str(root / 'tools'))
+from later import Later
+meta = Later(root, story).build()
+
 # ---------- 고른 답에 따라 바뀌는 배경 ----------
 for text, bg in {'창가로 가서 창문을': 'bg-office-private-night-tall', '앉든가요': 'bg-office-night',
                  '팔을 잡아끌고 복도로': 'bg-corridor', '오, 합격': 'bg-pantry',
@@ -355,6 +360,8 @@ def heroine_art(key):
     if key.startswith(('boss', 'npc')):
         return key
     name, face = key.split('-', 1)
+    if face not in ('normal', 'smile', 'shy', 'sad', 'angry', 'surprised', 'flutter', 'tired'):
+        return key
     if name == 'claire' and face != 'normal' or face == 'date':
         return key
     face = {'tired': 'sad', 'flutter': 'shy'}.get(face, face)  # 근무복 그림에 없는 표정은 가까운 것으로
@@ -416,6 +423,10 @@ for name in EXTRA_BG:
 art['bg-cafe'] = uri(load('bg-cafe', 1200).convert('RGB'), 76)
 art['bg-store-night'] = uri(load('bg-store-night', 1200).convert('RGB'), 76)
 
+# 5화부터 새로 쓰는 배경·장면 그림
+for name in sorted({s['bg'] for s in story if s.get('bg') and s['bg'] not in art}):
+    art[name] = uri(load(name, 1200).convert('RGB'), 72)
+
 # ---------- 인물 소개 화면 ----------
 art['cast-trio'] = uri(Image.open(img_dir / 'cg-trio-tall.png').convert('RGB'), 86)
 for name, back in (('jisu', 'bg-office-day-tall'), ('harin', 'bg-riverside-tall'), ('yuna', 'bg-cafe-day-tall')):
@@ -433,7 +444,7 @@ for name in ('jisu', 'harin', 'yuna', 'sora'):
     art['face-' + name] = uri(head.resize((72, 72), Image.LANCZOS), 90)
 
 html = (root / 'tools/template.html').read_text(encoding='utf-8')
-for mark, value in (('/*STORY*/', story), ('/*ART*/', art)):
+for mark, value in (('/*STORY*/', story), ('/*ART*/', art), ('/*META*/', meta)):
     assert mark in html
     html = html.replace(mark, json.dumps(value, ensure_ascii=False).replace('<', '\\u003c'))
 (root / 'index.html').write_text(html, encoding='utf-8', newline='\n')
