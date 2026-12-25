@@ -27,8 +27,29 @@ def flush():
         who = '문자' if lines[0].startswith('[') else '백일'
     story.append({'k': 'msg', 'who': who, 'text': '\n'.join(l for l in lines if l)})
 
+def when_ep1(tag):
+    value = tag.split(': ', 1)[-1].strip('"').rstrip('.')
+    for i in range(len(story) - 1, -1, -1):
+        if story[i]['k'] == 'choice':
+            for n, option in enumerate(story[i]['options']):
+                if option.strip('"').rstrip('.') == value:
+                    return [i, n]
+    raise SystemExit(f'조건에 맞는 선택지가 없음: {tag}')
+
 for raw in md[md.index('## 장면'):].splitlines():
     line = raw.strip()
+    if m := re.match(r'^`\[(.+?)\]`\s*(.+)$', line):  # 고른 답에 따라 나오는 줄
+        flush()
+        cond, body = when_ep1(m[1]), m[2]
+        if body.startswith('>'):
+            quote.append(body[1:].strip())
+            flush()
+        elif s := re.match(r'^\*\*(나\(속마음\)|나|박 팀장)\*\*\s*(.+)$', body):
+            story.append({'k': 'say', 'who': s[1], 'text': s[2]})
+        else:
+            story.append({'k': 'narr', 'text': body[1:-1]})
+        story[-1]['when'] = cond
+        continue
     if line.startswith('>'):
         quote.append(line[1:].strip())
         continue
@@ -81,7 +102,7 @@ def parse_ep2():
     heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu', '소라': 'sora'}
 
     def when(tag):
-        value = tag.split(': ')[-1]
+        value = tag.split(': ', 1)[-1].strip('"').rstrip('.')
         for i in range(len(out) - 1, -1, -1):
             if out[i]['k'] == 'choice':
                 for n, option in enumerate(out[i]['options']):
@@ -93,6 +114,9 @@ def parse_ep2():
         line = raw.strip()
         if not line or line == '---':
             continue
+        tag = None
+        if m := re.match(r'^`\[(.+?)\]`\s*(.+)$', line):
+            tag, line = when(m[1]), m[2]
         if line.startswith('>'):
             body = line[1:].strip()
             if body == '**2화 끝**':
@@ -102,12 +126,11 @@ def parse_ep2():
             elif m := re.match(r'^\*\*(박 팀장|하린|윤아|한지수)\*\*\s*(.+)$', body):
                 out.append({'k': 'msg', 'who': m[1] + header, 'text': m[2]})
                 header = ''
+                if tag:
+                    out[-1]['when'] = tag
             else:
                 raise SystemExit(f'해석하지 못한 문자: {line}')
             continue
-        tag = None
-        if m := re.match(r'^`\[(.+?)\]`\s*(.+)$', line):
-            tag, line = when(m[1]), m[2]
         if line.startswith('## '):
             item = {'k': 'scene', 'bg': next(bgs)}
         elif m := re.match(r'^\*\*선택([^*]*)\*\*', line):
@@ -172,16 +195,18 @@ def parse_ep2():
 
 story += parse_ep2()
 
+# ---------- 고른 답에 따라 바뀌는 배경 ----------
+for text, bg in {'창가로 가서 창문을': 'bg-office-private-night-tall', '앉든가요': 'bg-office-night',
+                 '팔을 잡아끌고 복도로': 'bg-corridor', '오, 합격': 'bg-pantry',
+                 '해가 제일 잘 드는 자리': 'bg-cafe-day-tall'}.items():
+    find(text)['bg'] = bg
+EXTRA_BG = ['bg-office-private-night-tall', 'bg-corridor', 'bg-cafe-day-tall']
+
 # ---------- 감정 표시 (인물 머리 옆에 뜨는 아이콘) ----------
 ICONS = ['exclaim', 'question', 'hearts', 'sweat', 'sparkle', 'anger', 'gloom', 'note']  # 시트의 왼쪽 위부터
 for ep, marks in {
-    1: {'바빠요?': 'sparkle', '간단한 거예요': 'note', '돌려 말하지': 'exclaim', '전환도 당연히': 'sweat',
-        '100일 동안 연애': 'sparkle', '연애 좋아하는구나': 'note', '구해 와야죠': 'exclaim'},
-    2: {'언제부터 보고': 'exclaim', '지수의 손이 멈춘다': 'gloom', '근거가 없어서': 'sweat',
-        '나도 좀 급한데': 'sweat', '오, 합격': 'sparkle', '3퍼센트': 'note', '월급날.': 'sweat',
-        '손님이 많지 않아서': 'sweat', '두툼한 봉투': 'exclaim', '없어질지도': 'gloom',
-        '연애에서 제일 싫은 거': 'note', '쿠키 접시를': 'gloom', '웃음이 멈춘다': 'gloom',
-        '어려운 걸': 'sweat', '왜 이래 다들': 'question', '1분 지났어요': 'sweat'},
+    1: {'돌려 말하지': 'exclaim', '연애 좋아하는구나': 'sparkle'},
+    2: {'언제부터 보고': 'exclaim', '월급날.': 'sweat', '웃음이 멈춘다': 'gloom'},
 }.items():
     for text, icon in marks.items():
         hit = [s for s in story if s.get('ep', 1) == ep and s['k'] in ('say', 'narr') and text in s.get('text', '')]
@@ -240,6 +265,8 @@ for n, icon in enumerate(ICONS):
     mark = mark.crop(mark.getbbox())
     mark.thumbnail((200, 200), Image.LANCZOS)
     art['icon-' + icon] = uri(mark, 90)
+for name in EXTRA_BG:
+    art[name] = uri(load(name, 1200).convert('RGB'), 80)
 art['bg-cafe'] = uri(load('bg-cafe', 1200).convert('RGB'), 76)
 art['bg-store-night'] = uri(load('bg-store-night', 1200).convert('RGB'), 76)
 

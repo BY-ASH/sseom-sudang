@@ -15,7 +15,7 @@ button{cursor:pointer;border:0;background:none}
 #bg{inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
 #sprite{bottom:calc(env(safe-area-inset-bottom) + 110px);left:50%;height:55%;transform:translateX(-50%);transition:opacity .25s;opacity:0;visibility:hidden;pointer-events:none}
 #sprite.on{opacity:1;visibility:visible}
-#emo{left:64%;top:calc(45% - 122px - env(safe-area-inset-bottom));width:13%;pointer-events:none;display:none;filter:drop-shadow(0 2px 6px #0007)}
+#emo{left:64%;top:calc(45% - 122px - env(safe-area-inset-bottom));width:7.5%;pointer-events:none;display:none;filter:drop-shadow(0 2px 6px #0007)}
 #emo.pop{display:block;animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{from{opacity:0;transform:scale(.3) translateY(14px)}}
 #rain{inset:0;width:100%;height:100%;pointer-events:none;display:none}
@@ -79,6 +79,8 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #list small img{width:30px;vertical-align:middle;margin-right:6px}
 .minis{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-top:16px}
 .minis img{height:118px;max-width:23%;object-fit:contain;object-position:bottom}
+#toast{left:12px;right:12px;top:calc(env(safe-area-inset-top) + 56px);background:#000d;border-radius:10px;padding:10px;text-align:center;font-size:13px;pointer-events:none;display:none}
+#toast.on{display:block}
 /* 짧은 화면: 선택지가 얼굴을 가리지 않게 인물과 선택지를 줄인다 */
 @media (max-height:700px){
 #sprite{height:52%}
@@ -101,7 +103,8 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <div id="box" aria-live="polite"><span id="who"></span><span id="text"></span><span id="next">▼</span></div>
 <div id="choices"></div>
 <div id="top"><span id="ep">1화</span><div id="menu">
-<button id="bSound">소리 켬</button><button id="bAuto">AUTO</button><button id="bLog">LOG</button><button id="bSave">SAVE</button></div></div>
+<button id="bSound">소리 켬</button><button id="bAuto">자동</button><button id="bLog">LOG</button><button id="bSave">SAVE</button></div></div>
+<div id="toast" role="status"></div>
 <div id="panel"></div>
 <video id="intro" src="art/video/opening_sunset_5s.mp4" muted playsinline preload="auto"></video>
 <div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」 · 2화 「세 사람」</p>
@@ -112,7 +115,7 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <script>
 const STORY = /*STORY*/;
 const ART = /*ART*/;
-const KEY = 'afterwork-ep01-v2', SLOT = 'afterwork-ep01-v2-slot';
+const KEY = 'afterwork-v3', SLOT = 'afterwork-v3-slot';
 const $ = id => document.getElementById(id);
 const read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v.name==='string' && v.i>=0 && v.i<STORY.length ? v : null; } catch(e){ return null; } };
 const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
@@ -140,7 +143,7 @@ function rainSound(on){ if(ac) rainGain.gain.setTargetAtTime(on&&sound ? .09 : 0
 const VOL = .35, STEP = .02;   // 곡이 바뀔 때 약 1초 동안 서서히 전환
 const BGM = Object.fromEntries(Object.entries({title:'bgm_03_sunset_piano', day:'bgm_01_cafe_lofi', night:'bgm_02_night_lounge_jazz'})
   .map(([k,f])=>{ const a=new Audio('art/audio/'+f+'.mp3'); a.loop=true; a.volume=0; return [k,{a,v:0}]; }));
-const NIGHT = ['bg-office-night','cg-office-shadow','bg-store-night'];
+const NIGHT = ['bg-office-night','cg-office-shadow','bg-store-night','bg-office-private-night-tall'];
 let track = null, fader = null, unlocked = false;
 // 비 오는 정류장은 빗소리만, 화의 끝은 제목 곡
 function trackFor(cur, bg){
@@ -208,7 +211,7 @@ function rich(e, t){
 }
 function sceneOf(i){
   let bg='cg-busstop', start=0;
-  for(let k=0;k<=i;k++){ if(STORY[k].k==='scene'){ bg=STORY[k].bg; start=k; } else if(STORY[k].bg) bg=STORY[k].bg; }
+  for(let k=0;k<=i;k++){ if(!vis(k)) continue; if(STORY[k].k==='scene'){ bg=STORY[k].bg; start=k; } else if(STORY[k].bg) bg=STORY[k].bg; }
   return {bg,start};
 }
 // 조건이 붙은 줄은 그 선택을 했을 때만 보인다
@@ -409,7 +412,9 @@ $('title').addEventListener('click', audio);
 $('name').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing) start(); };
 $('tap').onclick=()=>{ audio(); rainSound(raining); if(Date.now()>=lockUntil) advance(); };
 $('bSound').onclick=()=>{ sound=!sound; audio(); $('bSound').textContent=sound?'소리 켬':'소리 끔'; rainSound(raining); playTrack(); mix(); };
-$('bAuto').onclick=()=>{ auto=!auto; $('bAuto').classList.toggle('on',auto); schedule(); };
+$('bAuto').onclick=()=>{ auto=!auto; $('bAuto').classList.toggle('on',auto); toast(auto?'자동 넘김 켬: 대사가 저절로 넘어가요':'자동 넘김 끔: 화면을 눌러 넘겨요'); schedule(); };
+let toastTimer=null;
+function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>e.classList.remove('on'),2200); }
 $('bLog').onclick=()=>openPanel('log');
 $('bSave').onclick=()=>openPanel('save');
 addEventListener('keydown',e=>{
