@@ -125,7 +125,7 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <script>
 const STORY = /*STORY*/;
 const ART = /*ART*/;
-const KEY = 'afterwork-v3', SLOT = 'afterwork-v3-slot';
+const KEY = 'afterwork-v4', SLOT = 'afterwork-v4-slot';
 const $ = id => document.getElementById(id);
 const read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v.name==='string' && v.i>=0 && v.i<STORY.length ? v : null; } catch(e){ return null; } };
 const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
@@ -340,7 +340,7 @@ function button(label, fn, off){
 }
 const FACES = {'지수':'jisu','한지수':'jisu','하린':'harin','윤아':'yuna','소라':'sora'};
 // ---------- 저장 칸 3개 · 화 고르기 ----------
-const SLOTS = [1,2,3].map(n=>'afterwork-v3-slot'+n), CHAPTERS = 'afterwork-v3-chapters';
+const SLOTS = [1,2,3].map(n=>'afterwork-v4-slot'+n), CHAPTERS = 'afterwork-v4-chapters';
 const epOf = i => STORY[i].ep || 1;
 const START = {}; STORY.forEach((s,k)=>{ const e=s.ep||1; if(START[e]===undefined) START[e]=k; });
 function chapters(){ try{ return JSON.parse(localStorage.getItem(CHAPTERS)) || {}; }catch(e){ return {}; } }
