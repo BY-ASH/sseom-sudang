@@ -1,0 +1,15 @@
+# 썸수당
+
+회사에선 대리님, 퇴근하면 내 애인(체험 중). 직장 연애 시뮬레이션 게임입니다.
+
+월 30만 원 수당을 받고 100일 동안 가짜 연애를 하는 체험단 이야기입니다. 앱은 첫날 "100일째 이별 확률 97%"를 띄웁니다.
+
+## 지금 상태
+
+- 게임 화면: 1화만 (`index.html`)
+- 대본: 1~11화와 공통 엔딩 초안 (`docs/story/`, 결말 내용 포함)
+- 기획: `docs/superpowers/specs/`
+
+## 만드는 방법
+
+`python tools/build.py` 가 `docs/story/ep01.md`, `art/img/`, `tools/template.html` 로 `index.html` 을 만듭니다. (Pillow 필요)

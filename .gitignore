@@ -1,0 +1,9 @@
+node_modules/
+.superpowers/
+__pycache__/
+# 게임에 쓰지 않는 그림 시안
+art/img/*-v2.png
+art/img/*-v3.png
+art/*.svg
+art/*.html
+tools/draw.py

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>썸수당</title>
+<meta name="claude:search" content="직장 연애를 다룬 한국어 비주얼 노벨 1화입니다. 이름을 정하고 화면을 눌러 그림과 대화창으로 이야기를 읽으며 선택지를 고릅니다. 휴대폰 세로 화면용 연애 시뮬레이션 게임입니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#000;color:#f5f3ee;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+#app{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:hidden;background:#000}
+#app>*{position:absolute}
+#bg{inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
+#sprite{bottom:0;left:50%;height:58%;transform:translateX(-50%);transition:opacity .25s;opacity:0;visibility:hidden;pointer-events:none}
+#sprite.on{opacity:1;visibility:visible}
+#rain{inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#glow{left:45%;top:8%;width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#fff3c4cc,#fff3c400 65%);opacity:0;pointer-events:none}
+#glow.go{animation:bus 2.4s ease-in forwards}
+@keyframes bus{0%{opacity:0;transform:scale(.3)}100%{opacity:.9;transform:scale(1.7)}}
+#black{inset:0;background:#000;opacity:0;transition:opacity .7s;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;letter-spacing:.1em}
+#black.on{opacity:1}
+#tap{inset:0;cursor:pointer}
+#top{left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;font-size:12px;pointer-events:none}
+#top span,#menu button{white-space:nowrap}
+#top span{background:#0009;border-radius:8px;padding:7px 10px}
+#menu{display:flex;gap:6px;pointer-events:auto}
+#menu button{background:#0009;border:1px solid #ffffff40;border-radius:8px;padding:8px 9px;font-size:11px;font-weight:700}
+#menu button.on{background:#f5f3ee;color:#1b1b1f}
+#box{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);min-height:140px;background:linear-gradient(#171722e6,#0d0d15f2);border:2px solid #ffffff55;border-radius:16px;padding:24px 16px 26px;font-size:17px;line-height:1.65;word-break:keep-all;pointer-events:none;white-space:pre-line}
+#who{position:absolute;left:14px;top:-15px;background:#c4475a;border-radius:8px;padding:2px 14px;font-size:14px;font-weight:700}
+#who:empty{display:none}
+#next{position:absolute;right:14px;bottom:6px;font-size:13px;opacity:.8;animation:nudge 1s infinite alternate}
+@keyframes nudge{to{transform:translateY(3px)}}
+#box.thought{font-style:italic;color:#c9d6ff;border-style:dashed}
+#box.narr{color:#d6d3cc;text-align:center}
+#box.msg{background:#f5f3eef7;color:#1b1b1f;border-color:#c4475a}
+#box.msg #who{color:#fff}
+#box.alarm{color:#b3202f;font-weight:800;font-size:21px;text-align:center;animation:shake .5s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+strong{color:#ff9d8a}.msg strong{color:#b3202f}
+#bar{left:12%;right:12%;top:38%;background:#000c;border-radius:12px;padding:14px;text-align:center;display:none;pointer-events:none;font-size:14px}
+#bar i{display:block;height:10px;margin-top:8px;border-radius:5px;background:#ffffff33;overflow:hidden}
+#bar b{display:block;height:100%;width:0;background:#c4475a;transition:width 2.2s cubic-bezier(.1,.8,.2,1)}
+#choices{left:16px;right:16px;top:24%;display:flex;flex-direction:column;gap:12px}
+#choices button{background:#f5f3eef5;color:#1b1b1f;border:2px solid #c4475a;border-radius:14px;padding:15px 12px;font-size:16px;line-height:1.5;word-break:keep-all}
+#panel{inset:0;background:#0b0b12f2;display:none;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#panel.on{display:flex}
+#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:15px;word-break:keep-all;-webkit-user-select:text;user-select:text}
+#list small{display:block;color:#ffd58a;font-weight:700}
+.btn{background:#f5f3ee;color:#1b1b1f;border-radius:12px;padding:14px;font-size:15px;font-weight:700}
+.btn:disabled{opacity:.4}
+#title{inset:0;display:none;flex-direction:column;justify-content:flex-end;gap:10px;padding:16px 20px calc(env(safe-area-inset-bottom) + 24px);background:linear-gradient(#10101c55,#10101cf2 82%);text-align:center}
+#title.on{display:flex}
+#title img{height:44%;object-fit:contain;min-height:0}
+#title h1{font-size:32px}
+#title input{color:#1b1b1f;background:#fff;border:0;border-radius:12px;padding:14px;font-size:17px;text-align:center;-webkit-user-select:text;user-select:text}
+</style>
+</head>
+<body>
+<div id="app">
+<img id="bg" alt="">
+<img id="sprite" alt="박 팀장">
+<div id="glow"></div>
+<canvas id="rain"></canvas>
+<div id="black"></div>
+<div id="tap"></div>
+<div id="bar">분석 중<i><b></b></i></div>
+<div id="box" aria-live="polite"><span id="who"></span><span id="text"></span><span id="next">▼</span></div>
+<div id="choices"></div>
+<div id="top"><span>1화</span><div id="menu">
+<button id="bSound">소리 켬</button><button id="bAuto">AUTO</button><button id="bLog">LOG</button><button id="bSave">SAVE</button></div></div>
+<div id="panel"></div>
+<div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」</p>
+<input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button></div>
+</div>
+<script>
+const STORY = /*STORY*/;
+const ART = /*ART*/;
+const KEY = 'afterwork-ep01-v2', SLOT = 'afterwork-ep01-v2-slot';
+const $ = id => document.getElementById(id);
+const read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v.name==='string' && v.i>=0 && v.i<STORY.length ? v : null; } catch(e){ return null; } };
+const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
+let S = read(KEY) || {name:'', i:0, picks:{}};
+let order = null, typing = null, auto = false, autoTimer = null, lockUntil = 0;
+
+// ---------- 소리 (파일 없이 만든다) ----------
+let ac = null, rainGain = null, sound = true;
+function audio(){
+  if(ac){ ac.resume?.(); return; }
+  try{
+    ac = new (window.AudioContext||window.webkitAudioContext)();
+    const buf = ac.createBuffer(1, ac.sampleRate*2, ac.sampleRate), d = buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=2200;
+    rainGain = ac.createGain(); rainGain.gain.value = 0;
+    src.connect(f); f.connect(rainGain); rainGain.connect(ac.destination); src.start();
+  }catch(e){ ac = null; }
+}
+function rainSound(on){ if(ac) rainGain.gain.setTargetAtTime(on&&sound ? .09 : 0, ac.currentTime, .3); }
+
+// ---------- 비 ----------
+const cv = $('rain'), cx = cv.getContext('2d');
+const drops = Array.from({length:110},()=>({x:Math.random(),y:Math.random(),l:.015+Math.random()*.03,v:.012+Math.random()*.014}));
+let raining = false;
+function drawRain(){
+  if(!raining) return;
+  const w = cv.width = cv.clientWidth, h = cv.height = cv.clientHeight;
+  cx.strokeStyle='rgba(215,228,255,.4)'; cx.beginPath();
+  for(const p of drops){
+    p.y += p.v; if(p.y>1){ p.y=-p.l; p.x=Math.random(); }
+    cx.moveTo(p.x*w, p.y*h); cx.lineTo(p.x*w-p.l*h*.15, (p.y+p.l)*h);
+  }
+  cx.stroke(); requestAnimationFrame(drawRain);
+}
+function rain(on){
+  cv.style.display = on?'block':'none';
+  if(on && !raining){ raining=true; if(!matchMedia('(prefers-reduced-motion: reduce)').matches) drawRain(); }
+  if(!on) raining=false;
+  rainSound(on);
+}
+
+// ---------- 화면 ----------
+const named = t => t.replaceAll('{이름}', S.name);
+const unquote = t => t.replace(/^"|"$/g,'');
+function rich(e, t){
+  e.textContent='';
+  named(t).split('**').forEach((p,k)=>{ if(!p) return;
+    const n = k%2 ? document.createElement('strong') : document.createTextNode(p);
+    if(k%2) n.textContent=p; e.appendChild(n); });
+}
+function sceneOf(i){
+  let bg='cg-busstop', start=0;
+  for(let k=0;k<=i;k++){ if(STORY[k].k==='scene'){ bg=STORY[k].bg; start=k; } else if(STORY[k].bg) bg=STORY[k].bg; }
+  return {bg,start};
+}
+// 팀장 그림: 같은 장면에서 마지막 표정을 유지하되, 지문과 휴대폰 메시지에서는 감춘다
+function faceAt(i){
+  const cur=STORY[i];
+  if(cur.k==='narr'||cur.k==='msg'||cur.k==='cap') return null;
+  for(let k=i;k>=sceneOf(i).start;k--){ if(STORY[k].face) return STORY[k].face; }
+  return null;
+}
+function type(text){
+  clearInterval(typing);
+  const el=$('text'), plain=named(text).replaceAll('**','');
+  let n=0; el.textContent=''; $('next').hidden=true;
+  typing=setInterval(()=>{ n+=1; el.textContent=plain.slice(0,n); if(n>=plain.length) finish(); }, 28);
+  type.full=text;
+}
+function finish(){
+  clearInterval(typing); typing=null;
+  rich($('text'), type.full);
+  $('next').hidden = STORY[S.i].k==='choice' || S.i>=STORY.length-1;
+  schedule();
+}
+function schedule(){
+  clearTimeout(autoTimer);
+  if(auto && !typing && STORY[S.i].k!=='choice' && !$('panel').classList.contains('on'))
+    autoTimer=setTimeout(advance, 1400 + $('text').textContent.length*55);
+}
+function show(){
+  clearTimeout(autoTimer); clearInterval(typing); typing=null;
+  const cur=STORY[S.i], {bg}=sceneOf(S.i), box=$('box');
+  if($('bg').dataset.name!==bg){ $('bg').dataset.name=bg; $('bg').src=ART[bg]; }
+  const face=faceAt(S.i);
+  if(face && $('sprite').dataset.face!==face){ $('sprite').dataset.face=face; $('sprite').src=ART['boss-'+face]; }
+  $('sprite').classList.toggle('on', !!face);
+  rain(bg==='cg-busstop' && cur.fx!=='black' && cur.k!=='cap');
+  $('glow').classList.toggle('go', cur.fx==='bus');
+  const dark = cur.fx==='black' || cur.k==='cap';
+  $('black').classList.toggle('on', dark);
+  $('black').textContent = cur.k==='cap' ? cur.text : '';
+  $('bar').style.display = cur.fx==='loading'?'block':'none';
+  const fill=$('bar').querySelector('b'); fill.style.width='0';
+  if(cur.fx==='loading') requestAnimationFrame(()=>requestAnimationFrame(()=>fill.style.width='99%'));
+  box.style.display = cur.k==='cap'?'none':'';
+  box.className=''; $('choices').textContent='';
+  if(cur.k==='choice'){ return showChoice(cur); }
+  if(cur.k==='cap'){ $('text').textContent=''; schedule(); return; }
+  if(cur.k==='narr'){ box.className='narr'; $('who').textContent=''; }
+  else {
+    $('who').textContent=cur.who.replace('(속마음)',' · 속마음');
+    if(cur.who.includes('속마음')) box.className='thought';
+    if(cur.k==='msg'){ box.className = cur.fx==='alarm'?'msg alarm':'msg'; }
+  }
+  type(cur.text);
+}
+function showChoice(cur){
+  const box=$('box');
+  if(S.picks[S.i]!=null){ box.className=''; $('who').textContent='나'; return type(unquote(cur.options[S.picks[S.i]])); }
+  // 고르는 동안에도 직전 대사(질문)를 대화창에 남긴다
+  const prev=STORY[S.i-1];
+  $('next').hidden=true;
+  box.className = prev.k==='msg'?'msg':prev.k==='narr'?'narr':(prev.who||'').includes('속마음')?'thought':'';
+  $('who').textContent=(prev.who||'').replace('(속마음)',' · 속마음');
+  rich($('text'), prev.text);
+  if(!order||order.i!==S.i){
+    const a=cur.options.map((_,k)=>k);
+    for(let k=a.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [a[k],a[j]]=[a[j],a[k]]; }
+    order={i:S.i,a};
+  }
+  order.a.forEach(k=>{
+    const b=document.createElement('button'); b.textContent=unquote(named(cur.options[k]));
+    b.onclick=()=>{ S.picks[S.i]=k; write(KEY,S); lockUntil=Date.now()+350; show(); };
+    $('choices').appendChild(b);
+  });
+}
+function go(i){
+  S.i=i; while(STORY[S.i].k==='scene') S.i++;
+  write(KEY,S); show();
+}
+function advance(){
+  const cur=STORY[S.i];
+  if(typing) return finish();
+  if(cur.k==='choice' && S.picks[S.i]==null) return;
+  if(S.i<STORY.length-1) go(S.i+1);
+  else openPanel('end');
+}
+
+// ---------- 창: 기록 / 저장 / 끝 ----------
+function button(label, fn, off){
+  const b=document.createElement('button'); b.className='btn'; b.textContent=label; b.disabled=!!off; b.onclick=fn; return b;
+}
+function closePanel(){ $('panel').classList.remove('on'); schedule(); }
+function openPanel(kind){
+  clearTimeout(autoTimer);
+  const p=$('panel'); p.textContent=''; p.classList.add('on');
+  const list=document.createElement('div'); list.id='list'; p.appendChild(list);
+  if(kind==='log'){
+    for(let k=0;k<=S.i;k++){
+      const s=STORY[k]; let who='', text=s.text;
+      if(s.k==='scene') continue;
+      if(s.k==='choice'){ if(S.picks[k]==null) continue; who='나 (선택)'; text=unquote(s.options[S.picks[k]]); }
+      else who=s.who||'';
+      const row=document.createElement('div'), body=document.createElement('div');
+      if(who){ const t=document.createElement('small'); t.textContent=who; row.appendChild(t); }
+      body.style.whiteSpace='pre-line'; rich(body,text); row.appendChild(body); list.appendChild(row);
+    }
+    p.appendChild(button('닫기', closePanel));
+    list.scrollTop=list.scrollHeight;
+  } else if(kind==='save'){
+    const slot=read(SLOT), note=document.createElement('p');
+    note.textContent='진행 상황은 자동으로 저장돼요. 지금 위치를 따로 남겨 둘 수도 있어요.';
+    list.appendChild(note);
+    p.append(
+      button('지금 위치 저장', e=>{ note.textContent = write(SLOT,S) ? '저장했어요.' : '이 브라우저에서는 저장할 수 없어요.'; load.disabled=!read(SLOT); }),
+      );
+    const load=button('저장한 곳 불러오기', ()=>{ S=read(SLOT); order=null; closePanel(); go(S.i); }, !slot);
+    p.append(load, button('처음부터 다시 하기', restart), button('닫기', closePanel));
+  } else {
+    const t=document.createElement('p'); t.textContent='1화를 끝까지 보셨어요. 2화는 준비 중이에요.'; list.appendChild(t);
+    p.append(button('처음부터 다시 하기', restart), button('닫기', closePanel));
+  }
+}
+function restart(){ S={name:'',i:0,picks:{}}; order=null; write(KEY,S); closePanel(); title(); }
+function title(){
+  clearTimeout(autoTimer); clearInterval(typing); typing=null;
+  rain(false); $('bg').dataset.name='cg-busstop'; $('bg').src=ART['cg-busstop'];
+  $('hero').src=ART.hero; $('title').classList.add('on');
+  try{ $('name').value = S.name || JSON.parse(localStorage.getItem('afterwork-ep01'))?.name || ''; }catch(e){}
+}
+function start(){
+  S={name:$('name').value.trim().replaceAll('*','')||'민준', i:0, picks:{}};
+  audio(); $('title').classList.remove('on'); go(0);
+}
+$('start').onclick=start;
+$('name').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing) start(); };
+$('tap').onclick=()=>{ audio(); rainSound(raining); if(Date.now()>=lockUntil) advance(); };
+$('bSound').onclick=()=>{ sound=!sound; audio(); $('bSound').textContent=sound?'소리 켬':'소리 끔'; rainSound(raining); };
+$('bAuto').onclick=()=>{ auto=!auto; $('bAuto').classList.toggle('on',auto); schedule(); };
+$('bLog').onclick=()=>openPanel('log');
+$('bSave').onclick=()=>openPanel('save');
+addEventListener('keydown',e=>{
+  if((e.key===' '||e.key==='Enter') && e.target.tagName!=='BUTTON' && e.target.tagName!=='INPUT'
+     && !$('title').classList.contains('on') && !$('panel').classList.contains('on')){ e.preventDefault(); advance(); }
+});
+Object.values(ART).forEach(u=>{ new Image().src=u; });
+if(S.name) go(S.i); else title();
+</script>
+</body>
+</html>
