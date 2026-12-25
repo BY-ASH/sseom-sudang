@@ -13,3 +13,5 @@
 ## 만드는 방법
 
 `python tools/build.py` 가 `docs/story/ep01.md`, `art/img/`, `tools/template.html` 로 `index.html` 을 만듭니다. (Pillow 필요)
+
+흰 배경 그림은 `python tools/cutout.py 파일...` 로 배경을 투명하게 만듭니다.
