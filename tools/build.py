@@ -78,7 +78,7 @@ def parse_ep2():
     bgs = iter(['bg-office-night', 'bg-store-night', 'bg-pantry', 'bg-cafe', 'bg-cafe', 'bg-office-night'])
     base = len(story)
     out, header = [{'k': 'cap', 'text': '2화 「세 사람」'}], ''
-    heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu'}
+    heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu', '소라': 'sora'}
 
     def when(tag):
         value = tag.split(': ')[-1]
@@ -150,7 +150,7 @@ def parse_ep2():
         '하린이 따라 들어온다': 'harin-smile', '1분만요': 'jisu-normal', '시키지 않은 쿠키': 'yuna-smile',
         '연애에서 제일 싫은 거': 'harin-smile', '쿠키 접시를': 'yuna-tired', '괜찮은 척도': 'yuna-tired',
         '그거야 쉽지': 'harin-normal', '웃음이 멈춘다': 'harin-sad', '말하고 가면': 'harin-sad',
-        '어려운 걸': 'yuna-normal', '왜 이래 다들': 'harin-surprised', '식은 커피를': 'jisu-normal',
+        '어려운 걸': 'yuna-normal', '왜 이래 다들': 'harin-surprised', '식은 커피를': 'jisu-normal', '명찰에는': 'sora-normal', '참치마요 말고': 'sora-smile',
     }
     for key in faces:
         assert any(key in s.get('text', '') for s in out), f'대본에 없는 연출 위치: {key}'
@@ -164,8 +164,6 @@ def parse_ep2():
                 name = heroines[s['who']]
                 if not (sprite or '').startswith(name):
                     sprite = name + '-normal'
-            elif s['who'] == '소라':
-                sprite = None
         for key, face in faces.items():
             if key in s.get('text', ''):
                 sprite = face
@@ -243,10 +241,7 @@ for n, icon in enumerate(ICONS):
     mark.thumbnail((200, 200), Image.LANCZOS)
     art['icon-' + icon] = uri(mark, 90)
 art['bg-cafe'] = uri(load('bg-cafe', 1200).convert('RGB'), 76)
-# 편의점 밤 그림이 아직 없어서 낮 그림을 어둡고 푸르게 바꿔 쓴다
-night = load('bg-store', 1200).convert('RGB')
-night = Image.merge('RGB', [c.point(lambda v, k=k: int(v * k)) for c, k in zip(night.split(), (.28, .33, .52))])
-art['bg-store-night'] = uri(night, 76)
+art['bg-store-night'] = uri(load('bg-store-night', 1200).convert('RGB'), 76)
 
 # ---------- 인물 소개 화면 ----------
 art['cast-trio'] = uri(Image.open(img_dir / 'cg-trio-tall.png').convert('RGB'), 86)
@@ -255,6 +250,14 @@ for name, back in (('jisu', 'bg-office-day-tall'), ('harin', 'bg-riverside-tall'
     im = load(f'{name}-full-work', 1100)
     im.putalpha(im.getchannel('A').filter(ImageFilter.MinFilter(3)))  # 흰 테두리 깎기
     art['cast-' + name] = uri(im, 86)
+
+# 미니 캐릭터: 끝 화면과 LOG 이름 옆 얼굴
+for name in ('jisu', 'harin', 'yuna', 'sora'):
+    im = Image.open(img_dir / f'mini-{name}.png').convert('RGBA')
+    art['mini-' + name] = uri(im, 90)
+    side = min(im.width, round(im.height * .46))  # 얼굴 둘레 정사각형
+    head = im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side))
+    art['face-' + name] = uri(head.resize((72, 72), Image.LANCZOS), 90)
 
 html = (root / 'tools/template.html').read_text(encoding='utf-8')
 for mark, value in (('/*STORY*/', story), ('/*ART*/', art)):

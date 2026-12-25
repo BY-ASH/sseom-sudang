@@ -76,6 +76,9 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #castCard .btn{padding:10px 22px}
 #castDots{font-size:11px;letter-spacing:5px;color:#ffffff88}
 #castSkip{right:10px;top:calc(env(safe-area-inset-top) + 10px);background:#0009;border:1px solid #ffffff40;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700}
+#list small img{width:30px;vertical-align:middle;margin-right:6px}
+.minis{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-top:16px}
+.minis img{height:118px;max-width:23%;object-fit:contain;object-position:bottom}
 /* 짧은 화면: 선택지가 얼굴을 가리지 않게 인물과 선택지를 줄인다 */
 @media (max-height:700px){
 #sprite{height:52%}
@@ -322,6 +325,7 @@ function advance(){
 function button(label, fn, off){
   const b=document.createElement('button'); b.className='btn'; b.textContent=label; b.disabled=!!off; b.onclick=fn; return b;
 }
+const FACES = {'지수':'jisu','한지수':'jisu','하린':'harin','윤아':'yuna','소라':'sora'};
 function closePanel(){ $('panel').classList.remove('on'); schedule(); }
 function openPanel(kind){
   clearTimeout(autoTimer);
@@ -334,7 +338,9 @@ function openPanel(kind){
       if(s.k==='choice'){ if(S.picks[k]==null) continue; who='나 (선택)'; text=unquote(s.options[S.picks[k]]); }
       else who=s.who||'';
       const row=document.createElement('div'), body=document.createElement('div');
-      if(who){ const t=document.createElement('small'); t.textContent=who; row.appendChild(t); }
+      if(who){ const t=document.createElement('small'); t.textContent=who;
+        const face=FACES[who.split(' · ')[0]]; if(face){ const m=document.createElement('img'); m.src=ART['face-'+face]; m.alt=''; t.prepend(m); }
+        row.appendChild(t); }
       body.style.whiteSpace='pre-line'; rich(body,text); row.appendChild(body); list.appendChild(row);
     }
     p.appendChild(button('닫기', closePanel));
@@ -350,6 +356,9 @@ function openPanel(kind){
     p.append(load, button('처음부터 다시 하기', restart), button('닫기', closePanel));
   } else {
     const t=document.createElement('p'); t.textContent='2화를 끝까지 보셨어요. 3화는 준비 중이에요.'; list.appendChild(t);
+    const row=document.createElement('div'); row.className='minis';
+    for(const n of ['jisu','harin','yuna','sora']){ const m=document.createElement('img'); m.src=ART['mini-'+n]; m.alt=''; row.appendChild(m); }
+    list.appendChild(row);
     p.append(button('처음부터 다시 하기', restart), button('닫기', closePanel));
   }
 }
