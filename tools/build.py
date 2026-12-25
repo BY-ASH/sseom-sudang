@@ -1,4 +1,4 @@
-"""docs/story/ep01.md ~ ep03.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
+"""docs/story/ep01.md ~ ep04.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
 import base64, io, json, re, pathlib
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -94,8 +94,33 @@ find('그때, 불 꺼진')['bg'] = 'cg-office-shadow'
 
 # ---------- 2화 ----------
 # 조건 줄(`[..]`)은 앞선 선택지의 (줄 번호, 선택 번호)로 바꿔 둔다.
+NAMES = ['지수', '하린', '윤아']
+
+# 4화: 데이트 장면 셋을 두 번(첫 번째·두 번째 약속) 펼치고, 고른 사람 것만 보이게 표시를 단다
+def expand_ep4(text):
+    parts = re.split(r'(?m)^(?=## 장면)', text[text.index('## 장면'):])
+    head = {p.split('\n')[0].split('.')[0].replace('## 장면 ', ''): p for p in parts}
+    def block(name, n):
+        lines = []
+        for l in head[f'2-{name}'].replace('\n---', '').split('\n'):
+            if l.startswith('`[첫 번째 데이트]`'):
+                if n == 2:
+                    continue
+                l = l.replace('`[첫 번째 데이트]` ', '')
+            lines.append(l)
+        return f'@block {n} {name}\n' + '\n'.join(lines) + '\n@end\n'
+    options = '\n'.join('- ' + n for n in NAMES)
+    return ''.join([head['1'],
+                    *[block(n, 1) for n in NAMES],
+                    head['3'].split('**선택')[0] + '**선택: 두 번째 만남**\n' + options + '\n\n',
+                    *[block(n, 2) for n in NAMES],
+                    head['3-2'], head['4'], head['5'], head['6'], head['7']])
+
 def parse_ep(ep, title, backgrounds, faces):
     text = (root / f'docs/story/ep0{ep}.md').read_text(encoding='utf-8')
+    if ep == 4:
+        text = expand_ep4(text)
+    meets, block, look = [], None, None  # 만남 선택 줄 번호, 지금 펼치는 데이트 장면
     bgs = iter(backgrounds)
     base = len(story)
     out, header = [{'k': 'cap', 'text': title}], ''
@@ -110,6 +135,12 @@ def parse_ep(ep, title, backgrounds, faces):
             return
         if lines[0] == '**백일**':
             who, lines = '백일', lines[1:]
+        elif lines[0].startswith('**박 팀장**'):
+            who, lines[0] = '박 팀장', lines[0][len('**박 팀장**'):].strip()
+        elif lines[0].startswith('지난 연애는'):
+            who = '백일'
+        elif lines[0].startswith('*['):
+            who = '알림'
         elif lines[0].startswith('**작성자') or '확률은' in lines[0]:
             who = '기획안'
         elif lines[0].startswith('**D-'):
@@ -125,9 +156,15 @@ def parse_ep(ep, title, backgrounds, faces):
         # 한 줄 기울임표(*)는 지운다. 굵게(**)는 화면에서 처리한다
         body = '\n'.join(re.sub(r'(?<!\*)\*(?!\*)', '', l) for l in lines)
         out.append({'k': 'msg', 'who': who, 'text': body, **({'when': doc_tag} if doc_tag else {})})
-    heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu', '소라': 'sora'}
+    heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu', '소라': 'sora', '클레어': 'claire'}
 
     def when(tag):
+        if tag.startswith('1화 선택'):
+            return when_ep1(tag)
+        if m := re.fullmatch(r'1위 (\S+)', tag):
+            return {'top': m[1], 'c': meets}
+        if m := re.fullmatch(r'(\S+?)[을를] 안 만남', tag):
+            return {'skip': NAMES.index(m[1]), 'c': meets}
         value = tag.split(': ', 1)[-1].strip('"').rstrip('.')
         for i in range(len(out) - 1, -1, -1):
             if out[i]['k'] == 'choice':
@@ -136,14 +173,30 @@ def parse_ep(ep, title, backgrounds, faces):
                         return [base + i, n]
         raise SystemExit(f'조건에 맞는 선택지가 없음: {tag}')
 
-    for raw in text[text.index('## 장면'):].splitlines():
+    pending = None  # '>' 묶음 바로 윗줄에 혼자 적은 조건
+    for raw in (text if ep == 4 else text[text.index('## 장면'):]).splitlines():
         line = raw.strip()
         if ep >= 3 and line.startswith('>'):
-            doc_tag = None
+            doc_tag, doc_start = pending or block, True
             doc.append(line[1:].strip())
             continue
         flush_doc()
+        pending = None
         if not line or line == '---':
+            continue
+        if m := re.fullmatch(r'@block (\d) (\S+)', line):
+            n = int(m[1])
+            block = [meets[n - 1], NAMES.index(m[2])]
+            look = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna'}[m[2]] + '-date'
+            continue
+        if line == '@end':
+            block, look = None, None
+            continue
+        if m := re.fullmatch(r'`\[(.+?)\]`', line):
+            pending = when(m[1])
+            continue
+        if m := re.fullmatch(r'\(그림: `(.+?)`\)', line):
+            out.append({'k': 'art', 'name': m[1]})
             continue
         tag = None
         if m := re.match(r'^`\[(.+?)\]`\s*(.+)$', line):
@@ -166,6 +219,11 @@ def parse_ep(ep, title, backgrounds, faces):
             item = {'k': 'scene', 'bg': next(bgs)}
         elif m := re.match(r'^\*\*선택([^*]*)\*\*', line):
             item = {'k': 'choice', 'options': []}
+            if '누구를' in m[1] or '두 번째 만남' in m[1]:
+                item['meet'] = True
+                if meets:
+                    item['not'] = meets[0]  # 첫 번째로 만난 사람은 뺀다
+                meets.append(base + len(out))
             if '편의점' in m[1]:
                 item['act'] = True  # 말이 아니라 행동을 고르는 선택
             if who := re.search(r'\((지수|하린|윤아)\)', m[1]):
@@ -177,14 +235,16 @@ def parse_ep(ep, title, backgrounds, faces):
                 option = option[:m.start()]
             out[-1]['options'].append(option)
             continue
-        elif m := re.match(r'^\*\*(나\(속마음\)|나|지수|하린|윤아|소라|박 팀장)\*\*\s*(.+)$', line):
+        elif m := re.match(r'^\*\*(나\(속마음\)|나|지수|하린|윤아|소라|박 팀장|클레어)\*\*\s*(.+)$', line):
             item = {'k': 'say', 'who': m[1], 'text': m[2]}
         elif line.startswith('(') and line.endswith(')'):
             item = {'k': 'narr', 'text': line[1:-1]}
         else:
             raise SystemExit(f'해석하지 못한 줄: {line}')
-        if tag:
-            item['when'] = tag
+        if tag or block:
+            item['when'] = tag or block
+        if look and item['k'] != 'scene':
+            item['look'] = look
         out.append(item)
     flush_doc()
 
@@ -197,10 +257,16 @@ def parse_ep(ep, title, backgrounds, faces):
     for key in faces:
         assert any(key in s.get('text', '') for s in out), f'대본에 없는 연출 위치: {key}'
     sprite = None
-    for s in out:
+    for n, s in enumerate(out):
         s['ep'] = ep
+        if s['k'] == 'art':  # 바로 앞 줄(장면 전환)과 같은 빈 줄로 둔다
+            sprite = s['name']
+            s.update(k='scene', bg=next(x['bg'] for x in reversed(out[:n]) if x['k'] == 'scene'), sp=None)
+            continue
         if s['k'] == 'scene':
             sprite = None
+        elif s.get('look'):
+            sprite = s.pop('look')
         elif s['k'] == 'say':
             if s['who'] in heroines:
                 name = heroines[s['who']]
@@ -239,10 +305,22 @@ FACES3 = {
     '언제 왔어': 'harin-surprised', '그거야, 그거': 'harin-smile', '영업 종료': None, '세 분의 체험이': None,
 }
 
+FACES4 = {
+    '드디어 앱이 돌아가요': 'boss-smile', '해외 본사에서': 'boss-smile', '클레어가 내 책상': 'claire-jacket',
+    '지수가 지나가다': 'jisu-angry', '1층 카페. 윤아가': 'yuna-smile', '내 잔에는 하트': 'yuna-smile',
+    '퇴근길, 유리문': 'jisu-normal', '불 하나만 켠 가게에서': 'yuna-normal', '버스에서 내렸는데': None,
+    '소라가 건넨': 'sora-normal', '답장을 치다가': 'sora-normal',
+    '첫 데이트 상대를': None, '다음 상대를 골라': None,
+}
+
 story += parse_ep(2, '2화 「세 사람」',
                   ['bg-office-night', 'bg-store-night', 'bg-pantry', 'bg-cafe', 'bg-cafe', 'bg-office-night'], FACES2)
 story += parse_ep(3, '3화 「셋 다요?」',
                   ['bg-meeting-d97', 'bg-corridor', 'bg-archive', 'bg-rooftop', 'bg-cafe-night', 'bg-room'], FACES3)
+DATES = ['bg-bunsik', 'bg-arcade', 'bg-cafe-night']
+story += parse_ep(4, '4화 「첫 데이트」',
+                  ['bg-office', *DATES, 'bg-office-night', *DATES,
+                   'bg-office', 'bg-night-street', 'bg-rainy-street-tall', 'bg-store-night', 'bg-store-night'], FACES4)
 
 # ---------- 고른 답에 따라 바뀌는 배경 ----------
 for text, bg in {'창가로 가서 창문을': 'bg-office-private-night-tall', '앉든가요': 'bg-office-night',
@@ -250,7 +328,8 @@ for text, bg in {'창가로 가서 창문을': 'bg-office-private-night-tall', '
                  '해가 제일 잘 드는 자리': 'bg-cafe-day-tall'}.items():
     find(text)['bg'] = bg
 EXTRA_BG = ['bg-office-private-night-tall', 'bg-corridor', 'bg-cafe-day-tall',
-            'bg-archive', 'bg-rooftop', 'bg-cafe-night', 'bg-room']
+            'bg-archive', 'bg-rooftop', 'bg-cafe-night', 'bg-room',
+            'bg-bunsik', 'bg-arcade', 'bg-night-street', 'bg-rainy-street-tall']
 
 # ---------- 감정 표시 (인물 머리 옆에 뜨는 아이콘) ----------
 ICONS = ['exclaim', 'question', 'hearts', 'sweat', 'sparkle', 'anger', 'gloom', 'note']  # 시트의 왼쪽 위부터
@@ -271,6 +350,8 @@ def heroine_art(key):
     if key.startswith(('boss', 'npc')):
         return key
     name, face = key.split('-', 1)
+    if name == 'claire' and face != 'normal' or face == 'date':
+        return key
     face = {'tired': 'sad', 'flutter': 'shy'}.get(face, face)  # 근무복 그림에 없는 표정은 가까운 것으로
     return f'{name}-work-{face}' if (img_dir / f'{name}-work-{face}.png').exists() else f'{name}-work'
 

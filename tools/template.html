@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>썸수당</title>
-<meta name="claude:search" content="직장 연애를 다룬 한국어 비주얼 노벨 1~3화입니다. 이름을 정하고 화면을 눌러 그림과 대화창으로 이야기를 읽으며 선택지를 고릅니다. 휴대폰 세로 화면용 연애 시뮬레이션 게임입니다.">
+<meta name="claude:search" content="직장 연애를 다룬 한국어 비주얼 노벨 1~4화입니다. 이름을 정하고 화면을 눌러 그림과 대화창으로 이야기를 읽으며 선택지를 고릅니다. 휴대폰 세로 화면용 연애 시뮬레이션 게임입니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -117,7 +117,7 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 <div id="toast" role="status"></div>
 <div id="panel"></div>
 <video id="intro" src="art/video/opening_sunset_5s.mp4" muted playsinline preload="auto"></video>
-<div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」 · 2화 「세 사람」 · 3화 「셋 다요?」</p>
+<div id="title"><img id="hero" alt="주인공"><h1>썸수당</h1><p>1화 「헤어지는 날부터」 · 2화 「세 사람」 · 3화 「셋 다요?」 · 4화 「첫 데이트」</p>
 <input id="name" maxlength="8" placeholder="주인공 이름" aria-label="주인공 이름"><button class="btn" id="start">시작하기</button><button id="bCont">이어하기 · 화 고르기</button><button id="bCast">인물 소개</button></div>
 <div id="cast"><img id="castBg" alt=""><img id="castWho" alt=""><button id="castSkip">건너뛰기</button>
 <div id="castCard"><h2 id="castName"></h2><p id="castText"></p><div class="row"><span id="castDots"></span><button class="btn" id="castNext"></button></div></div></div>
@@ -153,7 +153,7 @@ function rainSound(on){ if(ac) rainGain.gain.setTargetAtTime(on&&sound ? .09 : 0
 const VOL = .35, STEP = .02;   // 곡이 바뀔 때 약 1초 동안 서서히 전환
 const BGM = Object.fromEntries(Object.entries({title:'bgm_03_sunset_piano', day:'bgm_01_cafe_lofi', night:'bgm_02_night_lounge_jazz'})
   .map(([k,f])=>{ const a=new Audio('art/audio/'+f+'.mp3'); a.loop=true; a.volume=0; return [k,{a,v:0}]; }));
-const NIGHT = ['bg-office-night','cg-office-shadow','bg-store-night','bg-office-private-night-tall','bg-cafe-night','bg-room'];
+const NIGHT = ['bg-office-night','cg-office-shadow','bg-store-night','bg-office-private-night-tall','bg-cafe-night','bg-room','bg-arcade','bg-night-street','bg-rainy-street-tall'];
 let track = null, fader = null, unlocked = false;
 // 비 오는 정류장은 빗소리만, 화의 끝은 제목 곡
 function trackFor(cur, bg){
@@ -225,9 +225,20 @@ function sceneOf(i){
   return {bg,start};
 }
 // 조건이 붙은 줄은 그 선택을 했을 때만 보인다
-const vis = k => { const w=STORY[k].when; return !w || S.picks[w[0]]===w[1]; };
+// {top}: 그때까지 설렘 1위인 사람(같으면 먼저 만난 사람), {skip}: 두 번 다 안 만난 사람
+const WHO = ['지수','하린','윤아'];
+const vis = k => {
+  const w=STORY[k].when;
+  if(!w) return true;
+  if(w.top){
+    const pts=WHO.map(n=>score(n,k)), best=Math.max(...pts), first=S.picks[w.c[0]];
+    return WHO.indexOf(w.top)===(pts[first]===best ? first : pts.indexOf(best));
+  }
+  if(w.skip!=null) return w.c.every(c=>S.picks[c]!==w.skip);
+  return S.picks[w[0]]===w[1];
+};
 // 호감도: 화면에는 보이지 않고, 고른 선택에서 그때그때 계산한다
-const score = who => STORY.reduce((n,s,k)=> s.who===who && s.pts && S.picks[k]!=null ? n+s.pts[S.picks[k]] : n, 0);
+const score = (who, end=STORY.length) => STORY.reduce((n,s,k)=> k<end && s.who===who && s.pts && S.picks[k]!=null ? n+s.pts[S.picks[k]] : n, 0);
 // 2화부터는 줄마다 인물 그림(sp)이 정해져 있다.
 // 1화 팀장 그림: 같은 장면에서 마지막 표정을 유지하되, 지문과 휴대폰 메시지에서는 감춘다
 function faceAt(i){
@@ -297,6 +308,7 @@ function show(){
 }
 function showChoice(cur){
   const box=$('box');
+  if(S.picks[S.i]!=null && cur.meet){ box.className=''; $('who').textContent='나'; return type(cur.options[S.picks[S.i]]); }
   if(S.picks[S.i]!=null){
     const picked=unquote(cur.options[S.picks[S.i]]);
     if(cur.act){ box.className='narr'; $('who').textContent=''; return type(picked); }
@@ -317,8 +329,9 @@ function showChoice(cur){
     order={i:S.i,a};
   }
   order.a.forEach(k=>{
+    if(cur.not!=null && S.picks[cur.not]===k) return;
     const b=document.createElement('button'); b.textContent=unquote(named(cur.options[k]))+(dev&&cur.pts?'  (+'+cur.pts[k]+')':'');
-    b.onclick=()=>{ S.picks[S.i]=k; write(KEY,S); lockUntil=Date.now()+350; show(); };
+    b.onclick=()=>{ S.picks[S.i]=k; write(KEY,S); lockUntil=Date.now()+350; if(cur.meet) go(S.i+1); else show(); };
     $('choices').appendChild(b);
   });
 }
@@ -427,7 +440,7 @@ function openPanel(kind){
     devView(list);
     p.appendChild(button('닫기', closePanel));
   } else {
-    const t=document.createElement('p'); t.textContent='3화를 끝까지 보셨어요. 4화는 준비 중이에요.'; list.appendChild(t);
+    const t=document.createElement('p'); t.textContent='4화를 끝까지 보셨어요. 5화는 준비 중이에요.'; list.appendChild(t);
     const row=document.createElement('div'); row.className='minis';
     for(const n of ['jisu','harin','yuna','sora']){ const m=document.createElement('img'); m.src=ART['mini-'+n]; m.alt=''; row.appendChild(m); }
     list.appendChild(row);
