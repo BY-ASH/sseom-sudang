@@ -1,6 +1,6 @@
 """docs/story/ep01.md, ep02.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
 import base64, io, json, re, pathlib
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 root = pathlib.Path(__file__).resolve().parent.parent
 img_dir = root / 'art/img'
@@ -174,6 +174,34 @@ def parse_ep2():
 
 story += parse_ep2()
 
+# ---------- 감정 표시 (인물 머리 옆에 뜨는 아이콘) ----------
+ICONS = ['exclaim', 'question', 'hearts', 'sweat', 'sparkle', 'anger', 'gloom', 'note']  # 시트의 왼쪽 위부터
+for ep, marks in {
+    1: {'바빠요?': 'sparkle', '간단한 거예요': 'note', '돌려 말하지': 'exclaim', '전환도 당연히': 'sweat',
+        '100일 동안 연애': 'sparkle', '연애 좋아하는구나': 'note', '구해 와야죠': 'exclaim'},
+    2: {'언제부터 보고': 'exclaim', '지수의 손이 멈춘다': 'gloom', '근거가 없어서': 'sweat',
+        '나도 좀 급한데': 'sweat', '오, 합격': 'sparkle', '3퍼센트': 'note', '월급날.': 'sweat',
+        '손님이 많지 않아서': 'sweat', '두툼한 봉투': 'exclaim', '없어질지도': 'gloom',
+        '연애에서 제일 싫은 거': 'note', '쿠키 접시를': 'gloom', '웃음이 멈춘다': 'gloom',
+        '어려운 걸': 'sweat', '왜 이래 다들': 'question', '1분 지났어요': 'sweat'},
+}.items():
+    for text, icon in marks.items():
+        hit = [s for s in story if s.get('ep', 1) == ep and s['k'] in ('say', 'narr') and text in s.get('text', '')]
+        assert hit, f'대본에 없는 아이콘 위치: {text}'
+        assert icon in ICONS
+        hit[0]['emo'] = icon
+
+# ---------- 히로인 그림 ----------
+# 기본은 근무복 그림. art/img/jisu-work-smile.png 처럼 표정 그림을 넣으면 그 줄부터 자동으로 쓴다.
+def heroine_art(key):
+    name, face = key.split('-', 1)
+    face = {'tired': 'sad', 'flutter': 'shy'}.get(face, face)  # 근무복 그림에 없는 표정은 가까운 것으로
+    return f'{name}-work-{face}' if (img_dir / f'{name}-work-{face}.png').exists() else f'{name}-work'
+
+for s in story:
+    if s.get('sp'):
+        s['sp'] = heroine_art(s['sp'])
+
 # ---------- 그림 ----------
 def uri(im, quality):
     buf = io.BytesIO()
@@ -197,7 +225,23 @@ for face in ('smile', 'serious', 'shy'):
     art['boss-' + face] = uri(load('boss-' + face, 1100), 84)
 art['hero'] = uri(load('hero-m', 900), 84)
 for name in sorted({s['sp'] for s in story if s.get('sp')}):
-    art[name] = uri(load(name, 1100), 84)
+    im = load(name, 1100)
+    if '-work' in name:  # 흰 배경을 지우고 남은 머리카락 둘레의 흰 테두리를 깎는다
+        im.putalpha(im.getchannel('A').filter(ImageFilter.MinFilter(5)))
+    art[name] = uri(im, 84)
+# 아이콘 시트(흰 배경, 4칸×2줄)를 잘라 바깥 흰색을 투명하게 만든다
+sheet = Image.open(img_dir / 'emotion-icons.png').convert('RGB')
+cw, ch = sheet.width // 4, sheet.height // 2
+for n, icon in enumerate(ICONS):
+    cell = sheet.crop((n % 4 * cw, n // 4 * ch, (n % 4 + 1) * cw, (n // 4 + 1) * ch))
+    mark = Image.new('RGB', (cw + 2, ch + 2), 'white')
+    mark.paste(cell, (1, 1))
+    ImageDraw.floodfill(mark, (0, 0), (255, 0, 255), thresh=24)
+    mark = mark.convert('RGBA')
+    mark.putdata([(0, 0, 0, 0) if p[:3] == (255, 0, 255) else p for p in mark.get_flattened_data()])
+    mark = mark.crop(mark.getbbox())
+    mark.thumbnail((200, 200), Image.LANCZOS)
+    art['icon-' + icon] = uri(mark, 90)
 art['bg-cafe'] = uri(load('bg-cafe', 1200).convert('RGB'), 76)
 # 편의점 밤 그림이 아직 없어서 낮 그림을 어둡고 푸르게 바꿔 쓴다
 night = load('bg-store', 1200).convert('RGB')
