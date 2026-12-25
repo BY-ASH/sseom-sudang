@@ -1,4 +1,4 @@
-"""docs/story/ep01.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
+"""docs/story/ep01.md, ep02.md 대본과 art/img 그림으로 index.html 을 만든다. (Pillow 필요)"""
 import base64, io, json, re, pathlib
 from PIL import Image, ImageDraw, ImageFont
 
@@ -71,6 +71,109 @@ find('이별 확률 97%')['fx'] = 'alarm'
 find('마지막 남은 전등')['bg'] = 'bg-office-night'
 find('그때, 불 꺼진')['bg'] = 'cg-office-shadow'
 
+# ---------- 2화 ----------
+# 조건 줄(`[..]`)은 앞선 선택지의 (줄 번호, 선택 번호)로 바꿔 둔다.
+def parse_ep2():
+    text = (root / 'docs/story/ep02.md').read_text(encoding='utf-8')
+    bgs = iter(['bg-office-night', 'bg-store-night', 'bg-pantry', 'bg-cafe', 'bg-cafe', 'bg-office-night'])
+    base = len(story)
+    out, header = [{'k': 'cap', 'text': '2화 「세 사람」'}], ''
+    heroines = {'지수': 'jisu', '하린': 'harin', '윤아': 'yuna', '한지수': 'jisu'}
+
+    def when(tag):
+        value = tag.split(': ')[-1]
+        for i in range(len(out) - 1, -1, -1):
+            if out[i]['k'] == 'choice':
+                for n, option in enumerate(out[i]['options']):
+                    if option.strip('"').rstrip('.') == value:
+                        return [base + i, n]
+        raise SystemExit(f'조건에 맞는 선택지가 없음: {tag}')
+
+    for raw in text[text.index('## 장면'):].splitlines():
+        line = raw.strip()
+        if not line or line == '---':
+            continue
+        if line.startswith('>'):
+            body = line[1:].strip()
+            if body == '**2화 끝**':
+                out.append({'k': 'cap', 'text': '2화 끝'})
+            elif body == '**팀 단체방**':
+                header = ' · 팀 단체방'
+            elif m := re.match(r'^\*\*(박 팀장|하린|윤아|한지수)\*\*\s*(.+)$', body):
+                out.append({'k': 'msg', 'who': m[1] + header, 'text': m[2]})
+                header = ''
+            else:
+                raise SystemExit(f'해석하지 못한 문자: {line}')
+            continue
+        tag = None
+        if m := re.match(r'^`\[(.+?)\]`\s*(.+)$', line):
+            tag, line = when(m[1]), m[2]
+        if line.startswith('## '):
+            item = {'k': 'scene', 'bg': next(bgs)}
+        elif m := re.match(r'^\*\*선택([^*]*)\*\*', line):
+            item = {'k': 'choice', 'options': []}
+            if '편의점' in m[1]:
+                item['act'] = True  # 말이 아니라 행동을 고르는 선택
+            if who := re.search(r'\((지수|하린|윤아)\)', m[1]):
+                item.update(who=who[1], pts=[])
+        elif line.startswith('- '):
+            option = line[2:]
+            if m := re.search(r'\s*\(\+(\d+)\)$', option):
+                out[-1]['pts'].append(int(m[1]))
+                option = option[:m.start()]
+            out[-1]['options'].append(option)
+            continue
+        elif m := re.match(r'^\*\*(나\(속마음\)|나|지수|하린|윤아|소라)\*\*\s*(.+)$', line):
+            item = {'k': 'say', 'who': m[1], 'text': m[2]}
+        elif line.startswith('(') and line.endswith(')'):
+            item = {'k': 'narr', 'text': line[1:-1]}
+        else:
+            raise SystemExit(f'해석하지 못한 줄: {line}')
+        if tag:
+            item['when'] = tag
+        out.append(item)
+
+    for s in out:
+        if s['k'] == 'choice':
+            assert len(s['options']) == (2 if s.get('act') else 3), s
+            assert 'pts' not in s or sorted(s['pts']) == [1, 3, 5], s
+
+    # 서 있는 인물: 말하는 히로인, 아래 표에 있는 줄에서는 정한 표정
+    faces = {
+        '불 꺼진 사무실': 'jisu-normal', '모니터 뒤로 숨긴다': 'jisu-surprised', '언제부터 보고': 'jisu-shy',
+        '앉든가요': 'jisu-normal', '지수의 손이 멈춘다': 'jisu-surprised', '근거가 없어서': 'jisu-shy',
+        '가방을 들고 나간다': None,
+        '너 어제도': 'harin-smile', '수당 30만 원!': 'harin-smile', '나도 좀 급한데': 'harin-surprised',
+        '오, 합격': 'harin-smile', '달력이 스친다': 'harin-normal', '월급날.': 'harin-sad',
+        '어서 오세요': 'yuna-smile', '앱 광고를': 'yuna-normal', '두툼한 봉투': 'yuna-surprised',
+        '그럼 유자차요': 'yuna-smile', '없어질지도': 'yuna-tired',
+        '하린이 따라 들어온다': 'harin-smile', '1분만요': 'jisu-normal', '시키지 않은 쿠키': 'yuna-smile',
+        '연애에서 제일 싫은 거': 'harin-smile', '쿠키 접시를': 'yuna-tired', '괜찮은 척도': 'yuna-tired',
+        '그거야 쉽지': 'harin-normal', '웃음이 멈춘다': 'harin-sad', '말하고 가면': 'harin-sad',
+        '어려운 걸': 'yuna-normal', '왜 이래 다들': 'harin-surprised', '식은 커피를': 'jisu-normal',
+    }
+    for key in faces:
+        assert any(key in s.get('text', '') for s in out), f'대본에 없는 연출 위치: {key}'
+    sprite = None
+    for s in out:
+        s['ep'] = 2
+        if s['k'] == 'scene':
+            sprite = None
+        elif s['k'] == 'say':
+            if s['who'] in heroines:
+                name = heroines[s['who']]
+                if not (sprite or '').startswith(name):
+                    sprite = name + '-normal'
+            elif s['who'] == '소라':
+                sprite = None
+        for key, face in faces.items():
+            if key in s.get('text', ''):
+                sprite = face
+        s['sp'] = None if s['k'] in ('msg', 'cap') else sprite
+    return out
+
+story += parse_ep2()
+
 # ---------- 그림 ----------
 def uri(im, quality):
     buf = io.BytesIO()
@@ -93,6 +196,13 @@ for name in SCENE_BG + ['bg-office-night', 'cg-office-shadow']:
 for face in ('smile', 'serious', 'shy'):
     art['boss-' + face] = uri(load('boss-' + face, 1100), 84)
 art['hero'] = uri(load('hero-m', 900), 84)
+for name in sorted({s['sp'] for s in story if s.get('sp')}):
+    art[name] = uri(load(name, 1100), 84)
+art['bg-cafe'] = uri(load('bg-cafe', 1200).convert('RGB'), 76)
+# 편의점 밤 그림이 아직 없어서 낮 그림을 어둡고 푸르게 바꿔 쓴다
+night = load('bg-store', 1200).convert('RGB')
+night = Image.merge('RGB', [c.point(lambda v, k=k: int(v * k)) for c, k in zip(night.split(), (.28, .33, .52))])
+art['bg-store-night'] = uri(night, 76)
 
 html = (root / 'tools/template.html').read_text(encoding='utf-8')
 for mark, value in (('/*STORY*/', story), ('/*ART*/', art)):
