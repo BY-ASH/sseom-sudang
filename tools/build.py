@@ -256,11 +256,13 @@ def parse_ep(ep, title, backgrounds, faces):
     # 서 있는 인물: 말하는 사람, 아래 표에 있는 줄에서는 정한 표정
     for key in faces:
         assert any(key in s.get('text', '') for s in out), f'대본에 없는 연출 위치: {key}'
-    sprite = None
+    sprite, claire = None, 'claire-work'
     for n, s in enumerate(out):
         s['ep'] = ep
         if s['k'] == 'art':  # 바로 앞 줄(장면 전환)과 같은 빈 줄로 둔다
             sprite = s['name']
+            if sprite.startswith('claire'):
+                claire = sprite
             s.update(k='scene', bg=next(x['bg'] for x in reversed(out[:n]) if x['k'] == 'scene'), sp=None)
             continue
         if s['k'] == 'scene':
@@ -271,7 +273,7 @@ def parse_ep(ep, title, backgrounds, faces):
             if s['who'] in heroines:
                 name = heroines[s['who']]
                 if not (sprite or '').startswith(name):
-                    sprite = name + '-normal'
+                    sprite = claire if name == 'claire' else name + '-normal'
             elif s['who'] == '박 팀장' and not (sprite or '').startswith('boss'):
                 sprite = 'boss-smile'
         for key, face in faces.items():
@@ -287,7 +289,7 @@ FACES2 = {
     '너 어제도': 'harin-smile', '수당 30만 원!': 'harin-smile', '나도 좀 급한데': 'harin-surprised',
     '오, 합격': 'harin-smile', '달력이 스친다': 'harin-normal', '월급날.': 'harin-sad',
     '어서 오세요': 'yuna-smile', '앱 광고를': 'yuna-normal', '두툼한 봉투': 'yuna-surprised',
-    '그럼 유자차요': 'yuna-smile', '없어질지도': 'yuna-tired',
+    '오늘은 유자차로 드릴게요': 'yuna-smile', '없어질지도': 'yuna-tired',
     '하린이 따라 들어온다': 'harin-smile', '1분만요': 'jisu-normal', '시키지 않은 쿠키': 'yuna-smile',
     '연애에서 제일 싫은 거': 'harin-smile', '쿠키 접시를': 'yuna-tired', '괜찮은 척도': 'yuna-tired',
     '그거야 쉽지': 'harin-normal', '웃음이 멈춘다': 'harin-sad', '말하고 가면': 'harin-sad',
@@ -307,7 +309,8 @@ FACES3 = {
 
 FACES4 = {
     '드디어 앱이 돌아가요': 'boss-smile', '해외 본사에서': 'boss-smile', '클레어가 내 책상': 'claire-jacket',
-    '지수가 지나가다': 'jisu-angry', '1층 카페. 윤아가': 'yuna-smile', '내 잔에는 하트': 'yuna-smile',
+    '하린이 과자 봉지': 'harin-sad', '지수가 텀블러를': 'jisu-angry', '하린의 메시지다': 'harin-normal',
+    '윤아가 생긋': 'yuna-smile', '내 잔에는 하트': 'yuna-smile',
     '퇴근길, 유리문': 'jisu-normal', '불 하나만 켠 가게에서': 'yuna-normal', '버스에서 내렸는데': None,
     '소라가 건넨': 'sora-normal', '답장을 치다가': 'sora-normal',
     '첫 데이트 상대를': None, '다음 상대를 골라': None,
@@ -320,16 +323,18 @@ story += parse_ep(3, '3화 「셋 다요?」',
 DATES = ['bg-bunsik', 'bg-arcade', 'bg-cafe-night']
 story += parse_ep(4, '4화 「첫 데이트」',
                   ['bg-office', *DATES, 'bg-office-night', *DATES,
-                   'bg-office', 'bg-night-street', 'bg-rainy-street-tall', 'bg-store-night', 'bg-store-night'], FACES4)
+                   'bg-office-day-tall', 'bg-night-street', 'bg-rainy-street-tall', 'bg-store-night', 'bg-store-night'], FACES4)
 
 # ---------- 고른 답에 따라 바뀌는 배경 ----------
 for text, bg in {'창가로 가서 창문을': 'bg-office-private-night-tall', '앉든가요': 'bg-office-night',
                  '팔을 잡아끌고 복도로': 'bg-corridor', '오, 합격': 'bg-pantry',
-                 '해가 제일 잘 드는 자리': 'bg-cafe-day-tall'}.items():
+                 '해가 제일 잘 드는 자리': 'bg-cafe-day-tall',
+                 '1층 카페까지 내려왔다': 'bg-cafe-day-tall', '불 하나만 켠 가게에서': 'bg-cafe-night',
+                 }.items():
     find(text)['bg'] = bg
 EXTRA_BG = ['bg-office-private-night-tall', 'bg-corridor', 'bg-cafe-day-tall',
             'bg-archive', 'bg-rooftop', 'bg-cafe-night', 'bg-room',
-            'bg-bunsik', 'bg-arcade', 'bg-night-street', 'bg-rainy-street-tall']
+            'bg-bunsik', 'bg-arcade', 'bg-night-street', 'bg-rainy-street-tall', 'bg-office-day-tall']
 
 # ---------- 감정 표시 (인물 머리 옆에 뜨는 아이콘) ----------
 ICONS = ['exclaim', 'question', 'hearts', 'sweat', 'sparkle', 'anger', 'gloom', 'note']  # 시트의 왼쪽 위부터
