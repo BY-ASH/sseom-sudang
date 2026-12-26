@@ -93,6 +93,8 @@ class Later:
         if tag in ('동료 엔딩', '단골 엔딩'):
             a, b = self.end_ab(route)
             return NOT(ANY(a, b))
+        if m := re.fullmatch(r'소라 설렘 (\d+) 이상', tag):
+            return SC('소라', int(m[1]))
         if m := re.fullmatch(r'설렘 70 (이상|미만)', tag):
             c = ['at', 'T', SC(who, 70)]
             return c if m[1] == '이상' else NOT(c)
@@ -324,6 +326,8 @@ class Later:
                         if name != f['first']:
                             continue
                         tag = None
+                    elif name != f['second']:
+                        continue
                     else:
                         tag = self.met(7, name)
                     hint = name
@@ -361,7 +365,7 @@ class Later:
             if m := re.match(r'^\*\*선택([^*]*)\*\*(.*)$', line):
                 label = m[1].strip(' :')
                 item = {'k': 'choice', 'options': []}
-                who = re.match(r'\w \((지수|하린|윤아)', label)
+                who = re.match(r'\w \((지수|하린|윤아|소라)', label)
                 if who:
                     item.update(who=who[1], pts=[])
                 if label == '' and f.get('qkind') == 9:
@@ -399,7 +403,7 @@ class Later:
                     item['meet'] = True
                 elif label.startswith('E'):
                     self.sora = i
-                    item['when'] = {'x': ALL(base, ['talk', 3])}
+                    item['when'] = {'x': ALL(base, ['sc', '소라', 40])}
                 continue
             if line.startswith('- '):
                 item = story[-1]
@@ -504,12 +508,19 @@ class Later:
         run(p['1'] + p['1-2'], ep=7, bg=bg7, id='ep7a')
         order = ['지수', '윤아', '하린']
         for k, name in enumerate(order):
-            run(p[f'2-{name}'], ep=7, bg=bg7, id=f'ep7b{name}', who=name, base=self.met(7, name), outfit={EN[name]: date[name]})
+            date_args = dict(ep=7, bg=bg7, id=f'ep7b{name}', who=name, outfit={EN[name]: date[name]})
+            lines = p[f'2-{name}'].replace('\r\n', '\n').split('\n')
+            cut = next(n for n, x in enumerate(lines) if x.startswith(('**', '(')) and not x.startswith('**선택')) + 1
+            run('\n'.join(lines[:cut]), base=self.met(7, name), **date_args)
+            for x in order[:k]:  # 앞서 만난 사람이 있으면 그 흔적을 달고 간다
+                before = ALL(self.met(7, x), *[NOT(self.met(7, y)) for y in order[:order.index(x)]])
+                seen = p['2-들킴'].split('\n', 1)[1]
+                run(seen, ep=7, bg=bg7, id=f'ep7d{x}{name}', begin=True, who=name, first=x, second=name,
+                    base=ALL(before, self.met(7, name), ['many', 30]), outfit={EN[name]: date[name]})
+            run('\n'.join(lines[cut:]), base=self.met(7, name), begin=True, **date_args)
             if k < 2:  # 첫 번째 약속 뒤에만
                 only_first = ALL(self.met(7, name), *[NOT(self.met(7, x)) for x in order[:k]])
                 run(p['2-사이'], ep=7, bg=bg7, id=f'ep7s{name}', base=only_first, first=name)
-                many = ['many', 30]
-                run(p['2-들킴'], ep=7, bg=bg7, id=f'ep7d{name}', base=ALL(only_first, many), first=name)
         run(p['2-불청객'] + p['3'] + p['3-2'] + p['3-3'] + p['4'], ep=7, bg=bg7, id='ep7e')
 
         # 특별화: 바다 워크숍 (7화에 이어서)
@@ -581,9 +592,11 @@ class Later:
                 if s.get('text', '').startswith('출시 성공') and r != 'sora':
                     pass
             end_cap = story.pop()
+            last_line = {'jisu': '우산 속의 두 사람.', 'harin': '캐리어를 옆에 둔 하린이 눈가가 빨간 채 웃는다.',
+                         'yuna': '불 켜진 가게 앞에서 윤아가 손을 내민다.', 'sora': '편의점 앞, 캔 음료를 든 소라가 웃는다.'}[r]
             story.append({'k': 'narr', 'text': '행복한 100일이었다. 그런데 앱 한구석에 작은 글씨가 남았다. \'마음이 조금 모자랐어요.\'',
                           'ep': 10, 'sp': None, 'bg': f'cg-{r}-end', 'cg': True, 'when': {'x': ALL(route[r], lover, NOT(hidden))}})
-            story.append({'k': 'narr', 'text': '우산 속의 두 사람. 101일째가 기다리고 있다.', 'ep': 10, 'sp': None,
+            story.append({'k': 'narr', 'text': last_line + ' 101일째가 기다리고 있다.', 'ep': 10, 'sp': None,
                           'bg': f'cg-{r}-end', 'cg': True, 'when': {'x': ALL(route[r], hidden)}})
             story.append(end_cap)
             self.hidden = getattr(self, 'hidden', {})
@@ -606,13 +619,13 @@ class Later:
             c = self.hidden[r]
             cap('히든 11화 「이름」' if r == 'sora' else '히든 11화 「101일째」', 11, c)
             if r != 'sora':
-                story.append({'k': 'narr', 'text': '101일째의 아침이 밝았다.', 'ep': 11, 'sp': None,
+                story.append({'k': 'narr', 'text': '101일째. 하린이 내 손을 잡아끈다. 축제의 전구가 하나씩 켜진다.' if r == 'harin' else '101일째의 아침이 밝았다.', 'ep': 11, 'sp': None,
                               'bg': f'cg-{r}-101', 'cg': True, 'when': {'x': c}})
             run(read(f'ep11-{r}'), ep=11, bg=bg11, id=f'ep11{r}', route=r, who=kor[r], base=c, q9=self.q9[r], q10=self.q10[r])
 
         # 지문에 맞춰 배경·인물을 바로잡는 곳 (줄 첫머리, 배경, 인물: ''이면 감춤)
         fixes = [('편의점. 소라가 내 휴대폰을', 'bg-store-night', None), ('야간 알바 그 친구요', 'bg-store-night', None),
-                 ('퇴근길, 편의점에서 소라가', 'bg-store-night', None), ('편의점 앞. 하린이 어묵', 'bg-store-night', None),
+                 ('퇴근길, 편의점에서 소라가', 'bg-store-night', None), ('편의점 안. 하린이 어묵', 'bg-store-night', None),
                  ('다리 위. 하린이 멈춰서', 'bg-riverside-tall', None), ('난간에 기댄 하린은', 'bg-rooftop', None),
                  ('카페 불이 다시 켜진다', 'bg-cafe-night', None), ('아침 8시. 지수에게서', None, ''),
                  ('낮의 사진 한 장', None, ''), ('밤 11시. **하린**', None, ''), ('그건 또 어떻게 알아', None, ''),
@@ -622,7 +635,9 @@ class Later:
                  ('퇴근길 옥상. 하린이', 'bg-rooftop', None), ('탕비실에 종이비행기', 'bg-office', ''),
                  ('다음 날. 주문하기 전에', 'bg-cafe-day-tall', None), ('손님들이 주문하면서', 'bg-cafe-day-tall', None),
                  ('영업 끝. 불 하나', 'bg-cafe-night', None), ('도장 카드 열 칸', 'bg-cafe-night', None),
-                 ('며칠 뒤에도 계산대', 'bg-store', None)]
+                 ('며칠 뒤. 편의점 앞', 'bg-store', None),
+                 ('하린의 책상이 비어', None, ''), ('불이 하나만 켜져 있다. 오늘은 문이', None, ''),
+                 ('클레어에게서 엽서', None, ''), ('택시 세 대가', None, ''), ('다들 인사는 했다', None, '')]
         first = next(i for i, x in enumerate(story) if x.get('ep') == 5)
         for key, bg, sp in fixes:
             hit = [x for x in story[first:] if key in x.get('text', '')]
@@ -649,6 +664,45 @@ class Later:
                     x['bg'], x['cg'], x['sp'] = shown, True, None
                 else:
                     x['bg'] = scene_bg
+
+        # 8화 팀장: 폴더가 열리면 당황한 얼굴, 사과할 때는 진지한 얼굴
+        face = None
+        for x in story[first:]:
+            if x.get('ep') != 8:
+                continue
+            t = x.get('text', '')
+            if '팀장이 다음 장을 누른다' in t:
+                face = 'boss-shy'
+            elif '팀장이 자리에서 일어선다' in t:
+                face = 'boss-serious'
+            elif x['k'] == 'scene' or '그 말 처음 듣네' in t:
+                face = None
+            if face and x.get('sp') == 'boss-smile':
+                x['sp'] = face
+
+        # 앱 알림이 아닌 글은 보낸 사람을 바로잡고, '출시 성공'은 지문으로
+        sender = {'회사에서 티 안 내는 건 그대로.': '쪽지', '퇴근 후에는 연락해도 돼요.': '쪽지', '확률은 보여 주지 말 것.': '바인더 메모',
+                  '대신 물어볼 것.': '바인더 메모', '"오늘부터예요."': '말풍선'}
+        for x in story[first:]:
+            if x['k'] == 'msg':
+                t = x['text'].replace('*', '')
+                if t in sender:
+                    x['who'] = sender[t]
+                elif t.startswith('출시 성공'):
+                    x['k'] = 'narr'
+                    del x['who']
+
+        # 8화 답장: 고르는 동안 받은 사람의 메시지를 띄운다
+        replies = [x for x in story if x.get('ep') == 8]
+        for x in replies:
+            if x['k'] == 'choice' and x.get('who') in ('지수', '하린', '윤아'):
+                sent = '한지수' if x['who'] == '지수' else x['who']
+                x['ask'] = [n for n, m in enumerate(story) if m.get('ep') == 8 and m['k'] == 'msg' and m.get('who') == sent]
+                assert x['ask'], x
+
+        # 편의점에서 말 걸기도 소라의 설렘이 된다
+        for i in set(self.talk):
+            story[i].update(who='소라', pts=[5, 0])
 
         # 자리표시 R(9화 시작), T(10화 시작)를 줄 번호로
         def fill(c):

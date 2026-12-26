@@ -126,10 +126,22 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 const STORY = /*STORY*/;
 const ART = /*ART*/;
 const META = /*META*/;
-const KEY = 'afterwork-v4', SLOT = 'afterwork-v4-slot';
+const KEY = 'afterwork-v5';
+const REMAP = /*REMAP*/;
 const $ = id => document.getElementById(id);
 const read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v.name==='string' && v.i>=0 && v.i<STORY.length ? v : null; } catch(e){ return null; } };
 const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
+(function migrate(){
+  try{
+    if(localStorage.getItem('afterwork-v5-moved')) return;
+    const move=v=>v && typeof v.i==='number' ? {...v, i:REMAP[v.i]??0, picks:Object.fromEntries(Object.entries(v.picks||{}).map(([k,n])=>[REMAP[k]??k,n]))} : v;
+    const get=k=>JSON.parse(localStorage.getItem(k));
+    for(const k of ['','-slot1','-slot2','-slot3']){ const v=get('afterwork-v4'+k); if(v) write('afterwork-v5'+k, move(v)); }
+    if(!get('afterwork-v4-slot1') && get('afterwork-v4-slot')) write('afterwork-v5-slot1', move(get('afterwork-v4-slot')));
+    const ch=get('afterwork-v4-chapters'); if(ch) write('afterwork-v5-chapters', Object.fromEntries(Object.entries(ch).map(([e,v])=>[e,move(v)])));
+    localStorage.setItem('afterwork-v5-moved','1');
+  }catch(e){}
+})();
 let S = read(KEY) || {name:'', i:0, picks:{}};
 let order = null, typing = null, auto = false, autoTimer = null, lockUntil = 0;
 
@@ -212,7 +224,12 @@ function rain(on){
 }
 
 // ---------- 화면 ----------
-const named = t => t.replaceAll('{이름}', S.name);
+// 이름 뒤 조사는 받침에 맞춘다
+const named = t => t.replace(/\{이름\}(으로|이에요)?/g, (_, j) => {
+  if(!j) return S.name;
+  const c=S.name.charCodeAt(S.name.length-1)-0xAC00, end = c>=0 && c<11172 ? c%28 : 0;
+  return S.name + (j==='으로' ? (end && end!==8 ? '으로' : '로') : (end ? '이에요' : '예요'));
+});
 const unquote = t => t.replace(/^"|"$/g,'');
 function rich(e, t){
   e.textContent='';
@@ -351,10 +368,12 @@ function showChoice(cur){
   $('choices').style.top = faceAt(S.i) ? 'calc(env(safe-area-inset-top) + 52px)' : '';
   // 고르는 동안에도 직전 대사(질문)를 대화창에 남긴다
   let p=S.i-1; while(p>0 && (STORY[p].k==='scene' || STORY[p].k==='choice' || !vis(p))) p--;
+  const asked=cur.ask && cur.ask.find(vis);
+  if(asked!=null) p=asked;
   const prev=STORY[p];
   $('next').hidden=true;
   box.className = prev.k==='msg'?'msg':prev.k==='narr'?'narr':(prev.who||'').includes('속마음')?'thought':'';
-  $('who').textContent=(prev.who||'').replace('(속마음)',' · 속마음');
+  $('who').textContent=(prev.who||'').replace('(속마음)',' · 속마음') + (asked!=null ? ' · 답장하기' : '');
   rich($('text'), prev.text);
   if(!order||order.i!==S.i){
     const a=cur.options.map((_,k)=>k);
@@ -389,8 +408,18 @@ function button(label, fn, off){
   const b=document.createElement('button'); b.className='btn'; b.textContent=label; b.disabled=!!off; b.onclick=fn; return b;
 }
 const FACES = {'지수':'jisu','한지수':'jisu','하린':'harin','윤아':'yuna','소라':'sora'};
+// 지워지면 안 되는 것은 한 번 더 눌러야 실행한다
+function sure(b, fn){
+  const label=b.textContent; let timer=null;
+  b.onclick=e=>{
+    e.stopPropagation();
+    if(timer){ clearTimeout(timer); timer=null; b.textContent=label; return fn(); }
+    b.textContent='한 번 더 누르면 실행'; timer=setTimeout(()=>{ timer=null; b.textContent=label; }, 3000);
+  };
+  return b;
+}
 // ---------- 저장 칸 3개 · 화 고르기 ----------
-const SLOTS = [1,2,3].map(n=>'afterwork-v4-slot'+n), CHAPTERS = 'afterwork-v4-chapters';
+const SLOTS = [1,2,3].map(n=>'afterwork-v5-slot'+n), CHAPTERS = 'afterwork-v5-chapters';
 const epOf = i => STORY[i].ep || 1;
 const START = {}; STORY.forEach((s,k)=>{ const e=s.ep||1; if(START[e]===undefined) START[e]=k; });
 function chapters(){ try{ return JSON.parse(localStorage.getItem(CHAPTERS)) || {}; }catch(e){ return {}; } }
@@ -409,14 +438,18 @@ function loadState(v){
 function el(tag, text, cls){ const e=document.createElement(tag); if(text!=null) e.textContent=text; if(cls) e.className=cls; return e; }
 function saveView(list){
   list.appendChild(el('p', '진행 상황은 자동으로 저장돼요. 따로 남겨 두고 싶으면 아래 칸을 쓰세요.'));
+  if(onTitle() && read(KEY) && S.name) list.appendChild(button('이어서 하기 ('+epOf(S.i)+'화 · '+S.name+')', ()=>loadState(S)));
   list.appendChild(el('h3','저장 칸'));
   SLOTS.forEach((key,n)=>{
     const v=read(key), row=el('div',null,'slot');
     row.appendChild(el('span', '저장 '+(n+1)+'\n'+(v ? epOf(v.i)+'화 · '+v.name+(v.at?' · '+v.at:'') : '비어 있음')));
-    if(!onTitle()) row.appendChild(button('저장', ()=>{
-      const d=new Date(), at=(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
-      if(write(key,{...S,at})) openPanel('save'); else toast('이 브라우저에서는 저장할 수 없어요.');
-    }));
+    if(!onTitle()){
+      const keep=()=>{
+        const d=new Date(), at=(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+        if(write(key,{...S,at})) openPanel('save'); else toast('이 브라우저에서는 저장할 수 없어요.');
+      };
+      row.appendChild(v ? sure(button('저장'), keep) : button('저장', keep));
+    }
     row.appendChild(button('불러오기', ()=>loadState(v), !v));
     list.appendChild(row);
   });
@@ -436,9 +469,9 @@ $('ep').onclick=()=>{
 function devView(list){
   list.appendChild(el('h3','호감도 (설렘)'));
   const t=el('table');
-  for(const who of ['지수','하린','윤아']){
+  for(const who of ['지수','하린','윤아','소라']){
     const n=score(who), tr=el('tr');
-    tr.append(el('td',who), el('td','설렘 '+n), el('td','이별 확률 '+Math.max(0,97-n)+'%'));
+    tr.append(el('td',who), el('td','설렘 '+n), el('td', who==='소라' ? '40부터 소라 이야기' : '이별 확률 '+Math.max(0,97-n)+'%'));
     t.appendChild(tr);
   }
   list.appendChild(t);
@@ -456,7 +489,8 @@ function receipt(list){
   const hidden=r && ev(META.hidden[r],end);
   list.appendChild(el('h3','백일 영수증'));
   const rows=[['함께한 사람', name||'혼자'], ['참은 \'괜찮아요\' 횟수', fineCount(end)+'회'],
-    ['수당', r && META.allow[r]!=null && S.picks[META.allow[r]]===1 ? '반납함' : '받음']];
+    ['수당', r==='sora' ? '중도 해지' : r && META.allow[r]!=null && S.picks[META.allow[r]]===1 ? '반납함' : '받음']];
+  if(r==='sora') rows.push(['설렘', String(score(name))]);
   if(name && r!=='sora') rows.push(['설렘', String(score(name))], ['이별 확률', Math.max(0,97-score(name))+'%']);
   rows.push(['히든 11화', hidden?'열림':'닫힘']);
   const t=el('table'); for(const [a,b] of rows){ const tr=el('tr'); tr.append(el('td',a), el('td',b)); t.appendChild(tr); } list.appendChild(t);
@@ -483,7 +517,7 @@ function openPanel(kind){
     list.scrollTop=list.scrollHeight;
   } else if(kind==='save'){
     saveView(list);
-    if(!onTitle()) p.appendChild(button('처음부터 다시 하기', restart));
+    if(!onTitle()) p.append(button('제목 화면으로', ()=>{ closePanel(); title(); }), sure(button('처음부터 다시 하기'), restart));
     p.appendChild(button('닫기', closePanel));
   } else if(kind==='dev'){
     devView(list);
@@ -493,7 +527,7 @@ function openPanel(kind){
     const row=document.createElement('div'); row.className='minis';
     for(const n of ['jisu','harin','yuna','sora']){ const m=document.createElement('img'); m.src=ART['mini-'+n]; m.alt=''; row.appendChild(m); }
     list.appendChild(row);
-    p.append(button('처음부터 다시 하기', restart), button('닫기', closePanel));
+    p.append(sure(button('처음부터 다시 하기'), restart), button('닫기', closePanel));
   }
 }
 function restart(){ S={name:'',i:0,picks:{}}; order=null; write(KEY,S); closePanel(); title(); }
@@ -533,20 +567,29 @@ function cast(done){ castAt=0; castDone=done; $('cast').classList.add('on'); cas
 function castEnd(){ $('cast').classList.remove('on'); lockUntil=Date.now()+350; if(castDone) castDone(); }
 $('cast').onclick=e=>{ audio(); if(e.target.id==='castSkip' || castAt>=CAST.length-1) castEnd(); else { castAt++; castShow(); } };
 $('bCont').onclick=()=>{ audio(); openPanel('save'); };
-// 예전에 한 칸짜리로 저장한 것은 1번 칸으로 옮긴다
-if(read(SLOT) && !read(SLOTS[0])) write(SLOTS[0], read(SLOT));
 $('bCast').onclick=()=>{ audio(); cast(null); };
 function start(){
   S={name:$('name').value.trim().replaceAll('*','')||'민준', i:0, picks:{}};
   intro(false); $('title').classList.remove('on'); audio();
   cast(()=>go(0));
 }
-$('start').onclick=start;
+// 진행 중인 이야기가 있으면 한 번 더 확인한다
+let armed=0;
+function tryStart(){
+  if(S.name && S.i>0 && Date.now()>armed){ armed=Date.now()+3000; return toast('진행 중인 이야기가 있어요. 새로 시작하려면 한 번 더 눌러 주세요.'); }
+  start();
+}
+$('start').onclick=tryStart;
 $('title').addEventListener('click', audio);
-$('name').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing) start(); };
+$('name').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing) tryStart(); };
 $('tap').onclick=()=>{ audio(); rainSound(raining); if(Date.now()>=lockUntil) advance(); };
-$('bSound').onclick=()=>{ sound=!sound; audio(); $('bSound').textContent=sound?'소리 켬':'소리 끔'; rainSound(raining); playTrack(); mix(); };
-$('bAuto').onclick=()=>{ auto=!auto; $('bAuto').classList.toggle('on',auto); toast(auto?'자동 넘김 켬: 대사가 저절로 넘어가요':'자동 넘김 끔: 화면을 눌러 넘겨요'); schedule(); };
+const OPT='afterwork-opt';
+const keepOpt = () => write(OPT, {sound, auto});
+const showOpt = () => { $('bSound').textContent=sound?'소리 켬':'소리 끔'; $('bAuto').classList.toggle('on',auto); };
+try{ const o=JSON.parse(localStorage.getItem(OPT)); if(o){ sound=o.sound!==false; auto=!!o.auto; } }catch(e){}
+showOpt();
+$('bSound').onclick=()=>{ sound=!sound; audio(); showOpt(); keepOpt(); rainSound(raining); playTrack(); mix(); };
+$('bAuto').onclick=()=>{ auto=!auto; showOpt(); keepOpt(); toast(auto?'자동 넘김 켬: 대사가 저절로 넘어가요':'자동 넘김 끔: 화면을 눌러 넘겨요'); schedule(); };
 let toastTimer=null;
 function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>e.classList.remove('on'),2200); }
 $('bLog').onclick=()=>openPanel('log');

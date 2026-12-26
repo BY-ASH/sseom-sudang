@@ -149,7 +149,7 @@ def parse_ep(ep, title, backgrounds, faces):
             who = '체험 동의서'
         elif lines[0].startswith('**100일째'):
             who = '백일'
-        elif lines[0] == '아직은요.':
+        elif lines[0] == '아직은요.' or lines[0].startswith('안심하세요'):
             who = '백일'
         else:
             who = '쪽지'
@@ -294,6 +294,8 @@ FACES2 = {
     '연애에서 제일 싫은 거': 'harin-smile', '쿠키 접시를': 'yuna-tired', '괜찮은 척도': 'yuna-tired',
     '그거야 쉽지': 'harin-normal', '웃음이 멈춘다': 'harin-sad', '말하고 가면': 'harin-sad',
     '어려운 걸': 'yuna-normal', '왜 이래 다들': 'harin-surprised', '식은 커피를': 'jisu-normal', '명찰에는': 'sora-normal', '참치마요 말고': 'sora-smile',
+    '안 묻는다는 말': 'harin-smile', '웃는 건 내가 책임질게': 'harin-smile', '팀장님한테는 내가': 'harin-normal',
+    '사진 잘 나왔네': 'harin-smile', '창가 자리의 의자를': 'yuna-smile', '자주요?': 'yuna-smile', '컵 홀더에': 'yuna-smile',
 }
 
 FACES3 = {
@@ -444,7 +446,10 @@ for name in ('jisu', 'harin', 'yuna', 'sora'):
     art['face-' + name] = uri(head.resize((72, 72), Image.LANCZOS), 90)
 
 html = (root / 'tools/template.html').read_text(encoding='utf-8')
-for mark, value in (('/*STORY*/', story), ('/*ART*/', art), ('/*META*/', meta)):
+# 예전(v4) 저장의 줄 번호를 새 줄 번호로 옮기는 표
+remap = root / 'tools/remap_v4.json'
+remap = json.loads(remap.read_text(encoding='utf-8')) if remap.exists() else []
+for mark, value in (('/*STORY*/', story), ('/*ART*/', art), ('/*META*/', meta), ('/*REMAP*/', remap)):
     assert mark in html
     html = html.replace(mark, json.dumps(value, ensure_ascii=False).replace('<', '\\u003c'))
 (root / 'index.html').write_text(html, encoding='utf-8', newline='\n')
