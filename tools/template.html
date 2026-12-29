@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>썸수당</title>
+<link rel="icon" href="data:,">
 <meta name="claude:search" content="직장 연애를 다룬 한국어 비주얼 노벨 1~11화입니다. 이름을 정하고 화면을 눌러 그림과 대화창으로 이야기를 읽으며 선택지를 고릅니다. 휴대폰 세로 화면용 연애 시뮬레이션 게임입니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -76,7 +77,7 @@ strong{color:#ff9d8a}.msg strong{color:#b3202f}
 #castCard .btn{padding:10px 22px}
 #castDots{font-size:11px;letter-spacing:5px;color:#ffffff88}
 #castSkip{right:10px;top:calc(env(safe-area-inset-top) + 10px);background:#0009;border:1px solid #ffffff40;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700}
-#list small img{width:30px;vertical-align:middle;margin-right:6px}
+#list small img{width:30px;height:30px;vertical-align:middle;margin-right:6px}
 .minis{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-top:16px}
 .minis img{height:118px;max-width:23%;object-fit:contain;object-position:bottom}
 #toast{left:12px;right:12px;top:calc(env(safe-area-inset-top) + 56px);background:#000d;border-radius:10px;padding:10px;text-align:center;font-size:13px;pointer-events:none;display:none}
@@ -230,7 +231,7 @@ const named = t => t.replace(/\{이름\}(으로|이에요)?/g, (_, j) => {
   const c=S.name.charCodeAt(S.name.length-1)-0xAC00, end = c>=0 && c<11172 ? c%28 : 0;
   return S.name + (j==='으로' ? (end && end!==8 ? '으로' : '로') : (end ? '이에요' : '예요'));
 });
-const unquote = t => t.replace(/^"|"$/g,'');
+const unquote = t => t.replace(/^"([^"]*)"$/,'$1');  // 전체가 대사일 때만 벗긴다
 function rich(e, t){
   e.textContent='';
   named(t).split('**').forEach((p,k)=>{ if(!p) return;
